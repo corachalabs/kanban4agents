@@ -46,7 +46,7 @@ This installs the skill for Codex in the current project. Use `--list` to inspec
 With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, install the CLI from a pinned revision. The original `v0.1.0-alpha.3` tag predates the package.
 
 ```sh
-uv tool install git+https://github.com/corachalabs/kanban4agents.git@5deda3f48c14021972890dfd0618f58f0312ff25
+uv tool install git+https://github.com/corachalabs/kanban4agents.git@ea65f7f6532320502a4e0eafb36189ad949d6b27
 k4a --help
 ```
 
@@ -55,12 +55,12 @@ uv keeps the tool in its own virtual environment. Run `uv tool dir --bin` to fin
 To try it once without installing the command permanently, use
 
 ```sh
-uvx --from git+https://github.com/corachalabs/kanban4agents.git@5deda3f48c14021972890dfd0618f58f0312ff25 k4a --help
+uvx --from git+https://github.com/corachalabs/kanban4agents.git@ea65f7f6532320502a4e0eafb36189ad949d6b27 k4a --help
 ```
 
 From the project you want to manage, preview a board with `k4a init --name "Atlas" --profile software`. Read the proposed TOML and repeat the command with `--apply TOKEN` using the returned token to write it. Then try `k4a board` and `k4a next`. The [command guide](skills/kanban4agents/references/commands.md) shows how to create and manage cards.
 
-To upgrade, repeat `uv tool install --reinstall` with the Git URL above pinned to the new commit. Run `uv tool uninstall kanban4agents` to remove the command. Your project configuration and board stay in the project directory.
+To upgrade, run `uv tool install --reinstall` with the Git URL above and replace the commit after `@` with the new revision. Run `uv tool uninstall kanban4agents` to remove the command. Your project configuration and board stay in the project directory.
 
 uv can [download a compatible Python interpreter](https://docs.astral.sh/uv/concepts/python-versions/#disabling-automatic-python-downloads) separately if needed. Add `--no-python-downloads` to use only an existing interpreter. The package uses the Python standard library and requires no mise setup.
 
@@ -139,7 +139,7 @@ uv run --locked python -m unittest discover -s tests -v
 uv build
 ```
 
-To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. The check uses a temporary project.
+To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. To test a public commit from this repository, use `uv run --locked python tests/check_install.py --git COMMIT`. The latter runs `uvx`, then installs and removes the tool in a temporary directory and checks that the board survives.
 
 You can also run the unit tests with Python alone.
 
