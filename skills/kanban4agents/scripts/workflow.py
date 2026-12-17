@@ -1,0 +1,175 @@
+"""Pure transitions over one board. No I/O, implicit assignments or dispatch."""
+
+from copy import deepcopy
+import re
+
+from profiles import alias_for
+
+
+def text(value, field):
+    if not isinstance(value, str) or not value.strip() or not value.isprintable():
+        raise ValueError(f"{field} must be a non-empty line of text")
+    return value.strip()
+
+
+def identity(value):
+    if not re.fullmatch(r"(human|ai|bot):[A-Za-z0-9][A-Za-z0-9._-]{0,79}", value):
+        raise ValueError("Use a stable identity such as human:alex, ai:builder or bot:ci")
+    return value
+
+
+def lookup(cards, number):
+    if number not in cards:
+        raise ValueError(f"No card #{number}")
+    return cards[number]
+
+
+def outstanding(card, cards):
+    return [n for n in card["depends_on"] if lookup(cards, n)["outcome"] != "Delivered"]
+
+
+def missing(card, config):
+    keys = [f"A{i}" for i in range(1, len(card["acceptance"]) + 1)]
+    keys.extend("gate:" + gate for gate in config["required"])
+    return [key for key in keys if key not in card["evidence"]]
+
+
+def view(card, cards, config):
+    return dict(card, waiting_for=outstanding(card, cards), missing=missing(card, config))
+
+
+def ordered(cards, config):
+    def rank(card):
+        return config["priorities"].index(card["priority"]), card["id"]
+    return sorted(cards.values(), key=rank)
+
+
+def validate_dependencies(number, dependencies, cards):
+    todo = list(dependencies)
+    seen = set()
+    while todo:
+        n = todo.pop()
+        if n == number:
+            raise ValueError("A dependency would create a cycle")
+        if n not in seen:
+            seen.add(n)
+            todo.extend(lookup(cards, n)["depends_on"])
+    return sorted(set(dependencies))
+
+
+def new_card(cards, config, change):
+    title = text(change["title"], "Title")
+    acceptance = [text(item, "Acceptance") for item in change["accept"]]
+    if not acceptance or len(set(acceptance)) != len(acceptance):
+        raise ValueError("Give each criterion once")
+    issue = change.get("issue")
+    if issue is not None and (issue < 1 or config["provider"] == "local"):
+        raise ValueError("A linked issue needs a positive number and a configured provider")
+    for item in cards.values():
+        if issue is not None and issue == item["issue"]:
+            raise ValueError(f"Issue already linked to card #{item['id']}")
+        if not item["outcome"] and title.casefold() == item["title"].casefold():
+            raise ValueError(f"Open card #{item['id']} already has that title")
+    number = max(cards, default=0) + 1
+    return {
+        "id": number, "title": title, "issue": issue, "acceptance": acceptance,
+        "priority": change.get("priority", config["priorities"][-1]),
+        "depends_on": validate_dependencies(number, change.get("depends_on", []), cards),
+        "stage": config["stages"][0], "outcome": None, "owner": None, "owners": [],
+        "next": text(change["next"], "Next action"), "blocker": None, "evidence": {},
+    }
+
+
+def transition(cards, config, change):
+    actor = identity(change["actor"])
+    op = change["op"]
+    stages = config["stages"]
+    if "priority" in change and change["priority"] not in config["priorities"]:
+        raise ValueError(f"Choose a priority from {config['priorities']}")
+    if op == "create":
+        return new_card(cards, config, change)
+
+    card = deepcopy(lookup(cards, change["id"]))
+    if card["outcome"]:
+        raise ValueError("Delivered cards are immutable")
+    owner = card["owner"]
+    review = op == "prove" and alias_for(change["key"]) == "gate:review"
+    if review:
+        if not owner or actor in card["owners"]:
+            raise ValueError("Review needs a claimed card and an independent reviewer")
+    elif owner and actor != owner:
+        raise ValueError(f"Card belongs to {owner}. Request a handoff")
+    elif not owner and op not in ("claim", "plan", "block", "unblock"):
+        raise ValueError("Claim the card first")
+
+    waiting = outstanding(card, cards)
+    if op in ("claim", "move", "prove", "deliver") and (waiting or card["blocker"]):
+        raise ValueError(f"Blocked. Check the blocker and pending dependencies {waiting}")
+
+    if "next" in change:
+        card["next"] = text(change["next"], "Next action")
+    if op in ("claim", "handoff"):
+        if op == "claim" and owner:
+            raise ValueError("Already claimed")
+        target = actor if op == "claim" else identity(change["to"])
+        if target == owner:
+            raise ValueError("Handoff requires a different owner")
+        card["owner"] = target
+        if target not in card["owners"]:
+            card["owners"].append(target)
+        # A reviewer taking over execution can no longer be independent.
+        card["evidence"] = {
+            k: v for k, v in card["evidence"].items()
+            if not (alias_for(k) == "gate:review" and v["actor"] == target)
+        }
+    elif op == "plan":
+        if not any(k in change for k in ("next", "priority", "depends_on")):
+            raise ValueError("Specify a next action, priority or dependency list")
+        if "priority" in change:
+            card["priority"] = change["priority"]
+        if "depends_on" in change:
+            deps = validate_dependencies(card["id"], change["depends_on"], cards)
+            if deps != card["depends_on"]:
+                card["depends_on"] = deps
+                card["evidence"].clear()
+    elif op == "block":
+        card["blocker"] = {"reason": text(change["reason"], "Reason"),
+                           "until": text(change["until"], "Unblock condition")}
+    elif op == "unblock":
+        if not card["blocker"]:
+            raise ValueError("No explicit blocker to clear")
+        text(change["reason"], "Resolution")
+        card["blocker"] = None
+    elif op == "move":
+        target = change["stage"]
+        current = stages.index(card["stage"])
+        if target not in stages:
+            raise ValueError(f"Unknown stage. Choose from {stages}. Use deliver for closure")
+        if stages.index(target) > current + 1:
+            raise ValueError(f"Next stage is {stages[current+1]}")
+        if stages.index(target) < current:
+            card["evidence"].clear()
+        card["stage"] = target
+    elif op == "prove":
+        key = change["key"]
+        if key not in missing(card, config) and key not in card["evidence"]:
+            raise ValueError(f"Unknown evidence key {key}")
+        card["evidence"][key] = {"actor": actor, "proof": text(change["proof"], "Proof")}
+        # A changed acceptance result needs fresh review. Downstream release
+        # receipts may arrive after review without invalidating the decision.
+        if key.startswith("A"):
+            for gate in config["required"]:
+                if alias_for(gate) == "review":
+                    card["evidence"].pop("gate:" + gate, None)
+    elif op == "deliver":
+        if card["stage"] != stages[-1]:
+            raise ValueError(f"Reach {stages[-1]} before delivery")
+        remaining = missing(card, config)
+        if remaining:
+            raise ValueError(f"Missing evidence for {remaining}")
+        card.update(outcome="Delivered", stage=None, next=None)
+    else:
+        raise ValueError("Unknown board operation")
+    if card == cards[card["id"]]:
+        raise ValueError("No state change")
+    return card

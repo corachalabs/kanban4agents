@@ -1,0 +1,161 @@
+"""One local SQLite event log. Each successful mutation appends one card snapshot."""
+
+import hashlib
+import json
+import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
+
+import profiles
+import sources
+import workflow
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def digest(*values):
+    return hashlib.sha256(encode(values).encode()).hexdigest()
+
+
+def initialize(root, path, request, token):
+    contents = profiles.render(**request)
+    plan = digest(str(root), "init", contents)
+    result = {"config": contents, "path": str(path), "token": plan}
+    if token and token != plan:
+        raise ValueError("Invalid init token. Preview again")
+    if path.exists():
+        if token and contents == path.read_text(encoding="utf-8"):
+            return dict(result, applied=True, replayed=True)
+        raise ValueError("Configuration already exists")
+    if token:
+        with path.open("x", encoding="utf-8") as file:
+            file.write(contents)
+    return dict(result, applied=bool(token))
+
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS events (
+  seq INTEGER PRIMARY KEY,
+  token TEXT NOT NULL UNIQUE,
+  board TEXT NOT NULL,
+  recorded TEXT NOT NULL,
+  request TEXT NOT NULL,
+  number INTEGER NOT NULL,
+  snapshot TEXT NOT NULL
+)
+"""
+
+
+def load(db, config):
+    # A crash between creating the file and committing the first event can
+    # leave an empty SQLite database. Do not repair it during a preview.
+    if not db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone():
+        return {}, None
+    last = db.execute("SELECT token, board FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+    if not last:
+        return {}, None
+    if last["board"] != digest(config):
+        raise ValueError("Configuration differs from the original board. Restore its settings")
+    rows = db.execute("""
+        SELECT snapshot FROM events
+        WHERE seq IN (SELECT MAX(seq) FROM events GROUP BY number)
+    """)
+    cards = [json.loads(row[0]) for row in rows]
+    return {c["id"]: c for c in cards}, last["token"]
+
+
+def read(db, cards, config, request):
+    op = request["op"]
+    if op == "show":
+        card = workflow.lookup(cards, request["id"])
+        rows = db.execute("SELECT seq, recorded, request, token FROM events WHERE number=? ORDER BY seq",
+                          (card["id"],))
+        history = [dict(row, request=json.loads(row["request"])) for row in rows]
+        return {"card": workflow.view(card, cards, config), "history": history}
+    items = [workflow.view(c, cards, config) for c in workflow.ordered(cards, config)
+             if not c["outcome"] or request.get("all")]
+    if op == "next":
+        available = (c for c in items if not c["owner"] and not c["blocker"] and not c["waiting_for"])
+        return {"card": next(available, None)}
+    return {"project": config, "cards": items}
+
+
+def run(root, request, token=None):
+    """Validate a preview again under the write lock, then commit exactly once."""
+    root = root.resolve(strict=True)
+    path = root / ".kanban4agents.toml"
+    folder = root / ".kanban4agents"
+    database = folder / "board.sqlite3"
+    if any(p.is_symlink() for p in (path, folder, database)):
+        raise ValueError("Refusing symlinked configuration or board")
+    if not root.is_dir():
+        raise ValueError("Choose a project directory")
+    op = request["op"]
+    if token is not None and not token:
+        raise ValueError("An apply token cannot be empty")
+    if op == "init":
+        return initialize(root, path, {k: v for k, v in request.items() if k != "op"}, token)
+    if not path.is_file():
+        raise ValueError("No .kanban4agents.toml in this project. Check --root or run init")
+    config = profiles.parse(path.read_text(encoding="utf-8"))
+    if op == "issue":
+        return sources.read_issue(config["provider"], config["repository"], request["id"])
+
+    if token and not database.exists():
+        # A bad first token should not create a directory, journal or empty database.
+        first_card = workflow.transition({}, config, request)
+        if digest(str(root), config, None, request, first_card) != token:
+            raise ValueError("Stale or mismatched preview. Preview again")
+    if token:
+        folder.mkdir(mode=0o700, exist_ok=True)
+        ignore = folder / ".gitignore"
+        if ignore.is_symlink():
+            raise ValueError("Refusing symlinked board ignore file")
+        try:
+            with ignore.open("x", encoding="utf-8") as file:
+                file.write("*\n")
+        except FileExistsError:
+            pass
+        source = database.as_uri() + "?mode=rwc"
+    elif database.exists():
+        source = database.as_uri() + "?mode=ro"
+    else:
+        source = ":memory:"
+
+    with closing(sqlite3.connect(source, uri=True, timeout=5)) as db, db:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("BEGIN IMMEDIATE" if token else "BEGIN")
+        if token or source == ":memory:":
+            db.execute(_SCHEMA)
+        cards, head = load(db, config)
+        if op in ("board", "next", "show"):
+            return read(db, cards, config, request)
+        if token:
+            previous = db.execute("SELECT * FROM events WHERE token=?", (token,)).fetchone()
+            if previous:
+                if json.loads(previous["request"]) != request:
+                    raise ValueError("Token belongs to a different request")
+                return {"applied": True, "replayed": True, "token": token,
+                        "original_snapshot": json.loads(previous["snapshot"]),
+                        "card": workflow.view(cards[previous["number"]], cards, config)}
+
+        card = workflow.transition(cards, config, request)
+        plan = digest(str(root), config, head, request, card)
+        cards[card["id"]] = card
+        result = {"applied": bool(token), "token": plan, "card": workflow.view(card, cards, config)}
+        if not token:
+            return result
+        if plan != token or profiles.parse(path.read_text(encoding="utf-8")) != config:
+            raise ValueError("Stale or mismatched preview. Preview again")
+        db.execute("""
+            INSERT INTO events (token, board, recorded, request, number, snapshot)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (plan, digest(config), datetime.now(timezone.utc).isoformat(),
+              encode(request), card["id"], encode(card)))
+        stored = db.execute("SELECT snapshot FROM events WHERE token=?", (token,)).fetchone()
+        if not stored or json.loads(stored[0]) != card:
+            raise ValueError("Stored card did not match the preview")
+        return result

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kanban4Agents"
+  short_description: "Plan work and verify delivery across agents"
+  default_prompt: "Use $kanban4agents to inspect this board and identify the next unblocked card."

@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+.kanban4agents/
+.DS_Store
+dist/
