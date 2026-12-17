@@ -219,7 +219,7 @@ def _normalize(data):
         if repository:
             raise ValueError("Omit project.repository for local boards")
     else:
-        from sources import validate_repository
+        from .sources import validate_repository
 
         validate_repository(provider, repository)
 

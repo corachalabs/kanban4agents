@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/kanban4agents/scripts"))
-import board
+from kanban4agents import board
 
 
 class BoardTests(unittest.TestCase):

@@ -6,10 +6,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 
-import classification
-import profiles
-import sources
-import workflow
+from . import classification, profiles, sources, workflow
 
 
 def encode(value):

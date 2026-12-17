@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/kanban4agents/scripts"))
 
-from profiles import PROFILES, card_policy, parse, render
+from kanban4agents.profiles import PROFILES, card_policy, parse, render
 
 
 class ProfileTests(unittest.TestCase):

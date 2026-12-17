@@ -1,0 +1,43 @@
+name: CLI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/cli.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "skills/kanban4agents/**"
+      - "tests/**"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.9"
+          require-checksums: true
+          enable-cache: false
+          python-version: ${{ matrix.python }}
+      - name: Run unit tests
+        run: uv run --locked python -m unittest discover -s tests -v
+      - name: Compare the installed wheel and the standalone skill
+        run: |
+          uv build
+          uv tool install dist/*.whl
+          uv run --no-project --isolated python tests/check_install.py "$(uv tool dir --bin)/k4a"
+      - name: Verify the GitHub install, one-off usage and removal
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha }}
+        run: uv run --no-project --isolated python tests/check_install.py --git "$REVISION"

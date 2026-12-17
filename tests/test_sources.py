@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/kanban4agents/scripts"))
-from sources import read_issue, validate_repository
+from kanban4agents.sources import read_issue, validate_repository
 
 
 GITHUB = {
@@ -20,7 +20,7 @@ GITHUB = {
 }
 
 
-@patch("sources.subprocess.run")
+@patch("kanban4agents.sources.subprocess.run")
 class TestSources(unittest.TestCase):
     def test_github_reads_selected_metadata_only(self, run):
         run.return_value.stdout = json.dumps(GITHUB).encode()

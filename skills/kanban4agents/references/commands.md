@@ -1,9 +1,18 @@
 # Operating the board
 
-Use the installed skill directory as `SKILL` and the target project as `PROJECT`. Example for a POSIX shell
+With the installed `k4a` command, run these examples from the project directory.
+Use `k4a --root /path/to/project` before the subcommand to work elsewhere.
+
+If you only have the skill, set `SKILL` to its directory and `PROJECT` to the target
+project. Define this shortcut in a POSIX shell to run the same examples.
 
 ```sh
 k4a() { python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" "$@"; }
+```
+
+Preview a new board with either setup.
+
+```sh
 k4a --help
 k4a init --name "Atlas" --profile minimal
 ```

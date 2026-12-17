@@ -3,8 +3,8 @@
 from copy import deepcopy
 import re
 
-import classification
-from profiles import alias_for, text
+from . import classification
+from .profiles import alias_for, text
 
 
 def identity(value):
