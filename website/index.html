@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1314">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="description" content="A local project board for people, AI assistants and automation.">
+  <title>Kanban4Agents · Coracha Labs</title>
+  <link rel="canonical" href="https://labs.coracha.dev/kanban4agents/">
+  <style>
+    @font-face {
+      font-family: "IBM Plex Mono";
+      src: url("/fonts/ibm-plex-mono/regular.woff2") format("woff2");
+      font-display: swap;
+    }
+    :root {
+      color-scheme: dark;
+      font: 100%/1.65 "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      color: #ecf5f2;
+      background: #0d1314;
+      --accent: #92efd0;
+      --edge: #304040;
+    }
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100svh;
+      place-items: center;
+      margin: 0;
+      background-image: radial-gradient(#9dffdc12 0.8px, transparent 0.8px);
+      background-size: 18px 18px;
+    }
+    div {
+      width: min(48rem, 88vw);
+      min-width: 0;
+      overflow-wrap: anywhere;
+      padding-block: 2rem;
+    }
+    header, footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .25rem 1rem;
+      padding-block: .6rem;
+      font-size: .875rem;
+    }
+    header { border-bottom: 1px solid var(--edge); }
+    footer { border-top: 1px solid var(--edge); }
+    a { color: var(--accent); text-underline-offset: .3em; padding-block: .6rem; }
+    a:hover { color: #fff; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    main { padding-block: clamp(2rem, 6vw, 3rem); }
+    h1, h2, p { margin: 0; font-weight: 400; }
+    h1 { font-size: clamp(1.7rem, 10vw, 4.5rem); line-height: 1.2; letter-spacing: -.065em; }
+    h1 span { color: var(--accent); }
+    h1 i { display: inline-block; width: .44em; height: .1em; background: var(--accent); margin-left: .1em; }
+    h2 { font-size: 1rem; color: var(--accent); margin-top: 2rem; }
+    p { margin-top: .75rem; color: #b7c9c9; }
+    .lead { font-size: 1.1rem; color: #ecf5f2; }
+    .status, .note { color: #a7baba; font-size: .875rem; }
+    code { display: block; font: inherit; margin-top: 1rem; }
+    code span { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div>
+    <header>
+      <a href="https://labs.coracha.dev/"><span aria-hidden="true">← </span>Coracha Labs</a>
+      <span class="status">Local preview</span>
+    </header>
+    <main>
+      <h1>Kanban<span>4Agents</span><i aria-hidden="true"></i></h1>
+      <p class="lead">A local project board for people, AI assistants and automation.</p>
+      <p>The Python CLI and agent skill track ownership, dependencies and the evidence needed to deliver a card. Board data stays in a local SQLite database.</p>
+      <h2>Try the offline demo</h2>
+      <p>From the repository root, run the demo with Python 3.11 or later. It creates a temporary board and shows how a fix unblocks a release.</p>
+      <code><span aria-hidden="true">$ </span>python3 examples/demo.py</code>
+    </main>
+    <footer>
+      <a href="https://github.com/corachalabs/kanban4agents">View Kanban4Agents on GitHub <span aria-hidden="true">↗</span></a>
+    </footer>
+  </div>
+</body>
+</html>
