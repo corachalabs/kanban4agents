@@ -2,7 +2,7 @@
 
 import re
 
-from profiles import alias_for, card_policy, named_policy, text
+from .profiles import alias_for, card_policy, named_policy, text
 
 
 def describe(config):
