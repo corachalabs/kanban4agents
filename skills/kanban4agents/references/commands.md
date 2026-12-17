@@ -92,10 +92,62 @@ k4a profiles
 k4a create "Compare indexes" --type research --actor human:pat --accept "Latency compared" --next "Run benchmark"
 ```
 
-- `profiles` shows the default and available types for new cards. In the example, `--type research` selects `study`. Type names are exact routing keys. An unknown or repeated type fails. Without `--type`, creation uses `routing.default` or falls back to `project.profile`.
+- `profiles` shows the default and available types for new cards. In the example, `--type research` selects `study`. Type names are exact routing keys. An unknown or repeated type fails. Without a classification policy, omitting `--type` selects `routing.default` or the project profile.
 - Each profile can extend one preset or named parent. Omitted fields inherit. An explicit `stages` or `required` list replaces the entire inherited list. An empty `required` removes profile gates. Card acceptance criteria always apply. A standalone profile supplies both lists. Unknown parents, cycles and names that shadow presets are refused.
 - The project can use a named profile as its base. Explicit `workflow.stages` and `delivery.required` apply to that base and flow to children unless overridden. Priorities are shared across the board.
-- Creation records the chosen `type`, `profile`, `stages` and `required` on the card. They remain fixed through handoffs and future routing edits. Inspect them in the creation preview and later with `show ID`. A `null` type means the default was used.
+- Creation records the chosen `type`, `profile`, `stages` and `required` on the card. They remain fixed through handoffs and future routing edits. A `null` type can mean a legacy default or a classification fallback. Inspect the decision in the creation preview and later with `show ID`.
+
+## Classification
+
+Enable one mode in the project TOML. This example is a complete configuration.
+
+```toml
+[project]
+name = "Atlas"
+profile = "software"
+
+[classification]
+mode = "assisted"
+fallback = "production"
+allow_override = false
+
+[types.docs]
+profile = "minimal"
+description = "Changes confined to documentation."
+keywords = ["user guide", "manual"]
+
+[types.fix]
+profile = "production"
+description = "Changes to a deployed service."
+keywords = ["deploy", "live service"]
+```
+
+Run `k4a profiles` to inspect the effective rules. An existing `[routing]` entry can supply the profile for a type. If both tables specify a profile, they must agree. Each `[types.NAME]` needs a description for the agent. Keywords are optional.
+
+| Mode | Creation decision | Human approval |
+| --- | --- | --- |
+| `explicit` | Declare `--type docs --reason "Only README examples change"` | No extra classification approval |
+| `assisted` | Propose `--suggest docs --reason "Only README examples change"` or flag ambiguity | Always required |
+| `automatic` | Same proposal or ambiguity flags as assisted | Required for overrides |
+
+For example, preview an assisted proposal.
+
+```sh
+k4a create "Correct the user guide" --actor ai:ember --suggest docs \
+  --reason "Only the example date changes" --accept "ISO date shown" --next "Check example"
+```
+
+When `confirmation_required` is true, show the proposal to the human first. After approval, repeat the exact command and append `--apply "$TOKEN" --confirmed-by human:pat`, using the actual approver's alias. The approver must differ from the creator. A changed reason, type, configuration or board state requires a fresh preview and approval. For retries, keep the same token and approver. Local aliases record attestations and do not authenticate people.
+
+**Safeguard.** For uncertain work, use `--ambiguous --reason "The request may change both the guide and the service"`. Assisted and automatic modes use the configured fallback profile when the agent reports uncertainty, keyword rules identify multiple types, the proposal conflicts with a rule, or no signal identifies a type. Assisted fallback still requires confirmation. Unknown type names and unexplained proposals fail.
+
+The fallback supplies the stages and must include every required gate from the project base, default route and declared types. If a specialist profile adds a gate such as `audit`, define a fallback that includes it along with the other gates. The CLI reports missing gates at configuration load. The project selects the stage order.
+
+**Without an agent.** In assisted or automatic mode, omit the proposal and reason to rely on keywords alone. The CLI matches case-insensitive, whole literal words or phrases in the title and acceptance criteria. One matching type wins. Its matching terms appear in the decision. Descriptions guide an agent and never trigger a model call from the CLI.
+
+**Corrections.** In assisted or automatic mode, set `allow_override = true` to permit an explicit correction of a clear proposal. Include both `--override-type fix` and `--override-reason "The endpoint also changes"` when previewing. The corrected decision needs independent human approval even in automatic mode. A fallback cannot be overridden. Clarify the scope and make a fresh proposal instead.
+
+**History.** `show ID` returns the decision on the card and the original creation event, with actor, mode, source, proposed and final types, profile, reason, matches, fallback, override and approver. The event also includes the recording time. Keep reasons concise and safe to retain. Review the project ignore rules before committing any changes to a repository containing board data.
 
 ## Project settings and issue sources
 

@@ -3,17 +3,12 @@
 from copy import deepcopy
 import re
 
-from profiles import alias_for, card_policy
-
-
-def text(value, field):
-    if not isinstance(value, str) or not value.strip() or not value.isprintable():
-        raise ValueError(f"{field} must be a non-empty line of text")
-    return value.strip()
+import classification
+from profiles import alias_for, text
 
 
 def identity(value):
-    if not re.fullmatch(r"(human|ai|bot):[A-Za-z0-9][A-Za-z0-9._-]{0,79}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"(human|ai|bot):[A-Za-z0-9][A-Za-z0-9._-]{0,79}", value):
         raise ValueError("Use a stable identity such as human:alex, ai:builder or bot:ci")
     return value
 
@@ -58,11 +53,11 @@ def validate_dependencies(number, dependencies, cards):
 
 
 def new_card(cards, config, change):
-    policy = card_policy(config, change.get("type"))
     title = text(change["title"], "Title")
     acceptance = [text(item, "Acceptance") for item in change["accept"]]
     if not acceptance or len(set(acceptance)) != len(acceptance):
         raise ValueError("Give each criterion once")
+    policy = classification.decide(config, change, title, acceptance)
     issue = change.get("issue")
     if issue is not None and (issue < 1 or config["provider"] == "local"):
         raise ValueError("A linked issue needs a positive number and a configured provider")
@@ -91,6 +86,8 @@ def transition(cards, config, change):
 
     if "type" in change:
         raise ValueError("A card type is fixed at creation")
+    if change.keys() & {"suggest", "ambiguous", "override_type", "override_reason", "classification"}:
+        raise ValueError("Classification is fixed at creation")
     card = deepcopy(lookup(cards, change["id"]))
     stages = card["stages"]
     if card["outcome"]:

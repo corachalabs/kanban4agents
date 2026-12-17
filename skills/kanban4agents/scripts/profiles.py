@@ -30,6 +30,12 @@ def alias_for(label):
     return unicodedata.normalize("NFKC", label).casefold()
 
 
+def text(value, field):
+    if not isinstance(value, str) or not value.strip() or not value.isprintable():
+        raise ValueError(f"{field} must be a non-empty line of text")
+    return value.strip()
+
+
 def _labels(key, values):
     if not isinstance(values, list):
         raise ValueError(f"{key} must be a list of labels")
@@ -124,6 +130,10 @@ def card_policy(config, kind=None):
     if kind is not None and (not isinstance(kind, str) or kind == "default" or kind not in routing):
         raise ValueError("Unknown card type. Run profiles to see configured types")
     name = routing.get(kind if kind is not None else "default", config["profile"])
+    return named_policy(config, name, kind)
+
+
+def named_policy(config, name, kind=None):
     if name == config["profile"]:
         return {**project_policy(config), "type": kind}
     policy = PROFILES[name] if name in PROFILES else config["profiles"][name]
@@ -131,8 +141,62 @@ def card_policy(config, kind=None):
             "stages": policy["stages"].copy(), "required": policy["required"].copy()}
 
 
+def _classification(data, config, resolved):
+    """Validate opt-in classification and combine descriptive types with existing routes."""
+    settings = data.get("classification")
+    if not isinstance(settings, dict) or settings.keys() - {"mode", "fallback", "allow_override"}:
+        raise ValueError("Expected [classification] with mode, fallback and allow_override")
+    mode = settings.get("mode")
+    if mode not in ("explicit", "assisted", "automatic"):
+        raise ValueError("Choose explicit, assisted or automatic classification")
+    override = settings.get("allow_override", False)
+    if not isinstance(override, bool):
+        raise ValueError("classification.allow_override must be a boolean")
+    if mode == "explicit" and override:
+        raise ValueError("Explicit classification cannot override a proposal. Set allow_override to false")
+
+    definitions = data.get("types", {})
+    if not isinstance(definitions, dict) or "default" in definitions:
+        raise ValueError("Expected [types.NAME] tables. The name default is reserved")
+    routing = config.setdefault("routing", {})
+    types = {}
+    for kind, spec in definitions.items():
+        if not isinstance(spec, dict) or spec.keys() - {"profile", "description", "keywords"}:
+            raise ValueError(f"Invalid definition for types.{kind}")
+        name = spec.get("profile", routing.get(kind))
+        if not isinstance(name, str) or name not in resolved:
+            raise ValueError(f"Unknown profile for types.{kind}")
+        if routing.setdefault(kind, name) != name:
+            raise ValueError(f"Conflicting profiles for type {kind}")
+        description = text(spec.get("description"), f"Description for {kind}")
+        words = spec.get("keywords", [])
+        if not isinstance(words, list):
+            raise ValueError(f"Expected a list of keywords for {kind}")
+        words = [text(word, f"Keyword for {kind}") for word in words]
+        if len({alias_for(word) for word in words}) != len(words):
+            raise ValueError(f"Duplicate keyword for {kind}")
+        types[kind] = {"description": description, "keywords": words}
+    _labels("card types", ["default", *(key for key in routing if key != "default")])
+    if not routing.keys() - {"default"}:
+        raise ValueError("Classification needs at least one configured card type")
+
+    fallback = settings.get("fallback")
+    if mode != "explicit" or fallback is not None:
+        if not isinstance(fallback, str) or fallback not in resolved:
+            raise ValueError("Choose a valid classification.fallback profile")
+        # A catch-all must never waive a check that a plausible route would require.
+        if mode != "explicit":
+            covered = {alias_for(g) for g in resolved[fallback]["required"]}
+            missing = {g for name in (config["profile"], *routing.values())
+                       for g in resolved[name]["required"] if alias_for(g) not in covered}
+            if missing:
+                raise ValueError(f"Classification fallback lacks required gates {sorted(missing)}")
+    config["classification"] = {"mode": mode, "fallback": fallback, "allow_override": override}
+    config["types"] = types
+
+
 def _normalize(data):
-    if data.keys() - _KEYS.keys() - {"profiles", "routing"}:
+    if data.keys() - _KEYS.keys() - {"profiles", "routing", "classification", "types"}:
         raise ValueError("Unknown configuration section")
     for section, keys in _KEYS.items():
         table = data.get(section, {})
@@ -171,6 +235,8 @@ def _normalize(data):
         config["profiles"] = {name: resolved[name] for name in data["profiles"]}
     if data.get("routing"):
         config["routing"] = data["routing"].copy()
+    if "classification" in data or "types" in data:
+        _classification(data, config, resolved)
     return config
 
 

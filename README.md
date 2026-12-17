@@ -26,6 +26,18 @@ Define named profiles under `[profiles]` and map types to them in `[routing]`. A
 
 The board keeps its original project settings and shared priority order. You can edit routes and their child profiles for future work without changing existing cards. If upgrading from alpha.1, update every client that shares the board before writing. Older clients cannot read the new board format after the first write.
 
+## Classify a request
+
+Try `python3 examples/classification.py` to compare three modes with simulated proposals and approval. See the [sample TOML](examples/classification.toml) and [command guide](skills/kanban4agents/references/commands.md#classification).
+
+| Mode | Who chooses the type |
+| --- | --- |
+| `explicit` | A creator supplies a type and reason. |
+| `assisted` | An agent or a project rule proposes a type. A human approves the exact preview. |
+| `automatic` | The proposal is applied without a separate classification approval unless overridden. |
+
+The skill interprets the type descriptions. The CLI can also classify from optional keywords without a model. Conflicting or missing signals in assisted and automatic modes select the conservative fallback. It must cover the required checks of every configured route. The card and its creation event preserve the decision and justification. Existing projects keep their routing behavior until classification is configured.
+
 ## Use it in another project
 
 Copy the entire [skill folder](skills/kanban4agents) into your agent's skill directory under the name `kanban4agents`. The same directory also works directly as a standalone CLI. To preview initialization from this checkout

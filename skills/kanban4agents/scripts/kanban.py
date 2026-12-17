@@ -11,6 +11,15 @@ import board
 from profiles import PROFILES
 
 
+class Once(argparse.Action):
+    """Prevent a later flag from silently replacing a classification decision."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if hasattr(namespace, self.dest):
+            raise ValueError(f"Specify {option_string} only once")
+        setattr(namespace, self.dest, values)
+
+
 def parser():
     cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     cli.add_argument("--root", type=Path, default=Path.cwd(), help="Project directory (default: cwd)")
@@ -23,8 +32,8 @@ def parser():
             cmd.add_argument("id", type=int)
         if write:
             if name != "init":
-                cmd.add_argument("--actor", required=True, help="human:NAME, ai:NAME or bot:NAME")
-            cmd.add_argument("--apply", metavar="TOKEN", help="Apply a previously previewed change")
+                cmd.add_argument("--actor", required=True, action=Once, help="human:NAME, ai:NAME or bot:NAME")
+            cmd.add_argument("--apply", metavar="TOKEN", action=Once, help="Apply a previously previewed change")
         return cmd
 
     init = command("init", "Prepare a project configuration", write=True)
@@ -39,7 +48,13 @@ def parser():
     command("issue", "Read one external issue by provider number", card=True)
     new = command("create", "Propose a new card", write=True)
     new.add_argument("title")
-    new.add_argument("--type", action="append", help="One card type. Omit for the default profile")
+    new.add_argument("--type", action=Once, help="Declared type for explicit or legacy routing")
+    new.add_argument("--suggest", action=Once, metavar="TYPE", help="Propose a type in assisted or automatic mode")
+    new.add_argument("--ambiguous", action="store_true", help="Flag uncertain scope and use the safe fallback")
+    new.add_argument("--reason", action=Once, help="Concise justification for this classification")
+    new.add_argument("--override-type", action=Once, help="Propose a human-approved change of type")
+    new.add_argument("--override-reason", action=Once, help="Reason for changing the proposed type")
+    new.add_argument("--confirmed-by", action=Once, help="Human approving this exact preview, at apply time")
     new.add_argument("--accept", action="append", required=True, help="One criterion, repeatable")
     new.add_argument("--next", required=True)
     new.add_argument("--issue", type=int, help="Link a provider issue number without fetching it")
@@ -69,12 +84,8 @@ def parser():
 
 
 def main():
-    args = vars(parser().parse_args())
     try:
-        if "type" in args:
-            if len(args["type"]) != 1:
-                raise ValueError("Specify --type only once")
-            args["type"] = args["type"][0]
+        args = vars(parser().parse_args())
         if args.pop("clear_dependencies", False):
             if "depends_on" in args:
                 raise ValueError("Choose either --clear-dependencies or --depends-on")

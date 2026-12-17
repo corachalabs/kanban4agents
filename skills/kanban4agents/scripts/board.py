@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 
+import classification
 import profiles
 import sources
 import workflow
@@ -56,7 +57,7 @@ def board_pin(config):
 
 
 def project_settings(config):
-    return {k: v for k, v in config.items() if k not in ("profiles", "routing")}
+    return {k: v for k, v in config.items() if k not in ("profiles", "routing", "classification", "types")}
 
 
 def load(db, config):
@@ -84,14 +85,20 @@ def load(db, config):
 def read(db, cards, config, request):
     op = request["op"]
     if op == "profiles":
-        return {"default": profiles.card_policy(config),
-                "types": {key: profiles.card_policy(config, key)
-                          for key in config.get("routing", {}) if key != "default"}}
+        return classification.describe(config)
     if op == "show":
         card = workflow.lookup(cards, request["id"])
-        rows = db.execute("SELECT seq, recorded, request, token FROM events WHERE number=? ORDER BY seq",
+        rows = db.execute("SELECT seq, recorded, request, token, snapshot FROM events WHERE number=? ORDER BY seq",
                           (card["id"],))
-        history = [dict(row, request=json.loads(row["request"])) for row in rows]
+        history = []
+        for row in rows:
+            event = dict(row, request=json.loads(row["request"]))
+            snapshot = event.pop("snapshot")
+            if event["request"]["op"] == "create":
+                decision = json.loads(snapshot).get("classification")
+                if decision:
+                    event["classification"] = decision
+            history.append(event)
         return {"card": workflow.view(card, cards), "history": history}
     items = [workflow.view(c, cards) for c in workflow.ordered(cards, config)
              if not c["outcome"] or request.get("all")]
@@ -114,6 +121,13 @@ def run(root, request, token=None):
     op = request["op"]
     if token is not None and not token:
         raise ValueError("An apply token cannot be empty")
+    # Confirmation is a receipt for a specific preview, never input to its classification.
+    proposal = request.copy()
+    confirmer = None
+    if "confirmed_by" in proposal:
+        if op != "create" or not token:
+            raise ValueError("Use --confirmed-by only when applying a creation preview")
+        confirmer = workflow.identity(proposal.pop("confirmed_by"))
     if op == "init":
         return initialize(root, path, {k: v for k, v in request.items() if k != "op"}, token)
     if not path.is_file():
@@ -124,9 +138,10 @@ def run(root, request, token=None):
 
     if token and not database.exists():
         # A bad first token should not create a directory, journal or empty database.
-        first_card = workflow.transition({}, config, request)
-        if digest(str(root), config, None, request, first_card) != token:
+        first_card = workflow.transition({}, config, proposal)
+        if digest(str(root), config, None, proposal, first_card) != token:
             raise ValueError("Stale or mismatched preview. Preview again")
+        classification.confirm(first_card, confirmer)
     if token:
         folder.mkdir(mode=0o700, exist_ok=True)
         ignore = folder / ".gitignore"
@@ -161,14 +176,18 @@ def run(root, request, token=None):
                         "original_snapshot": json.loads(previous["snapshot"]),
                         "card": workflow.view(cards[previous["number"]], cards)}
 
-        card = workflow.transition(cards, config, request)
-        plan = digest(str(root), config, head, request, card)
+        card = workflow.transition(cards, config, proposal)
+        plan = digest(str(root), config, head, proposal, card)
         cards[card["id"]] = card
-        result = {"applied": bool(token), "token": plan, "card": workflow.view(card, cards)}
         if not token:
+            result = {"applied": False, "token": plan, "card": workflow.view(card, cards)}
+            if op == "create" and "classification" in card:
+                result["confirmation_required"] = classification.needs_confirmation(card)
             return result
         if plan != token or profiles.parse(path.read_text(encoding="utf-8")) != config:
             raise ValueError("Stale or mismatched preview. Preview again")
+        if op == "create":
+            classification.confirm(card, confirmer)
         db.execute("""
             INSERT INTO events (token, board, recorded, request, number, snapshot)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -177,4 +196,4 @@ def run(root, request, token=None):
         stored = db.execute("SELECT snapshot FROM events WHERE token=?", (token,)).fetchone()
         if not stored or json.loads(stored[0]) != card:
             raise ValueError("Stored card did not match the preview")
-        return result
+        return {"applied": True, "token": plan, "card": workflow.view(card, cards)}

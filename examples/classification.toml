@@ -1,0 +1,18 @@
+[project]
+name = "Atlas"
+profile = "software"
+
+[classification]
+mode = "automatic"
+fallback = "production"
+allow_override = false
+
+[types.docs]
+profile = "minimal"
+description = "Documentation only. Changes to guides, examples or reference text."
+keywords = ["user guide", "manual"]
+
+[types.fix]
+profile = "production"
+description = "Live changes. Fixes that alter the behavior of a deployed service."
+keywords = ["deploy", "live service"]
