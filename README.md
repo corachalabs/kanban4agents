@@ -14,6 +14,18 @@ python3 examples/demo.py
 
 The demo uses a temporary directory, synthetic evidence and two cards. It shows a refused delivery, an independent review and a newly unblocked release. It makes no network requests.
 
+## Choose a workflow for each card type
+
+A hotfix may skip a planning stage and still need every production check. A research task can require a report and sources on the same board. Try the [sample configuration](examples/card-types.toml) in isolation.
+
+```sh
+python3 examples/card_types.py
+```
+
+Define named profiles under `[profiles]` and map types to them in `[routing]`. A profile can extend a preset or another named profile. It inherits omitted fields and replaces any list it supplies. Use `profiles` to see the rules for new cards, `create --type hotfix` to select a route and `show ID` to inspect the rules saved on an existing card.
+
+The board keeps its original project settings and shared priority order. You can edit routes and their child profiles for future work without changing existing cards. If upgrading from alpha.1, update every client that shares the board before writing. Older clients cannot read the new board format after the first write.
+
 ## Use it in another project
 
 Copy the entire [skill folder](skills/kanban4agents) into your agent's skill directory under the name `kanban4agents`. The same directory also works directly as a standalone CLI. To preview initialization from this checkout
@@ -24,7 +36,7 @@ PROJECT="/path/to/your/project"
 python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --profile software
 ```
 
-Review the proposed TOML. Append `--apply TOKEN` with the returned token to write it. Set the profile and overrides before creating cards. The [command guide](skills/kanban4agents/references/commands.md) shows how to claim, block, hand off and deliver work.
+Review the proposed TOML. Append `--apply TOKEN` with the returned token to write it. Set the base profile and overrides before creating cards. The [command guide](skills/kanban4agents/references/commands.md) covers inheritance, routing, ownership, blockers and delivery.
 
 For an installed skill, try this request
 
@@ -44,4 +56,4 @@ For an installed skill, try this request
 python3 -m unittest discover -s tests -v
 ```
 
-Tests include simultaneous claims, idempotent retries, dependency cycles, handoffs, independent review, profile validation and installing the skill into an unrelated directory. Provider tests use offline fixtures.
+Tests include simultaneous claims, idempotent retries, dependency cycles, handoffs, independent review, inherited profiles, mixed workflows, legacy boards and installing the skill into an unrelated directory. Provider tests use offline fixtures.

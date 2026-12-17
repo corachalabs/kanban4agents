@@ -3,6 +3,7 @@
 import json
 import tomllib
 import unicodedata
+from graphlib import CycleError, TopologicalSorter
 
 
 _BASE = ["Backlog", "Ready", "Doing"]
@@ -54,8 +55,84 @@ def _labels(key, values):
     return values.copy()
 
 
+def _resolve(data, project_profile):
+    """Resolve single inheritance once, including definitions declared after their children."""
+    definitions = data.get("profiles", {})
+    routing = data.get("routing", {})
+    if not isinstance(definitions, dict) or not isinstance(routing, dict):
+        raise ValueError("Expected tables for profiles and routing")
+    _labels("profile names", [*PROFILES, "custom", *definitions])
+    _labels("card types", ["default", *(key for key in routing if key != "default")])
+
+    workflow = data.get("workflow", {})
+    delivery = data.get("delivery", {})
+    nodes = {**PROFILES, **definitions}
+    if project_profile == "custom":
+        if "stages" not in workflow or "required" not in delivery:
+            raise ValueError("A custom profile needs workflow.stages and delivery.required")
+        nodes["custom"] = {}
+    if not isinstance(project_profile, str) or project_profile not in nodes:
+        raise ValueError("Unknown project.profile")
+    graph = TopologicalSorter()
+    for name, spec in nodes.items():
+        if not isinstance(spec, dict) or spec.keys() - {"extends", "stages", "required"}:
+            raise ValueError(f"Expected extends, stages or required in profiles.{name}")
+        # An explicit project override must not mask a malformed definition.
+        for field in ("stages", "required"):
+            if field in spec:
+                _labels(field, spec[field])
+        if "extends" in spec:
+            parent = spec["extends"]
+            if not isinstance(parent, str) or parent not in nodes:
+                raise ValueError(f"Unknown parent for profile {name}")
+            graph.add(name, parent)
+        else:
+            graph.add(name)
+
+    resolved = {}
+    try:
+        order = list(graph.static_order())
+    except CycleError as error:
+        raise ValueError("Profile cycle: " + " -> ".join(error.args[1])) from None
+    for name in order:
+        spec = nodes[name]
+        policy = {**resolved.get(spec.get("extends"), {}), **spec}
+        # A child of the project's base inherits its explicit overrides too.
+        if name == project_profile:
+            if "stages" in workflow:
+                policy["stages"] = _labels("stages", workflow["stages"])
+            if "required" in delivery:
+                policy["required"] = _labels("required", delivery["required"])
+        if not {"stages", "required"} <= policy.keys():
+            raise ValueError(f"Profile {name} needs a parent or both stages and required")
+        resolved[name] = {key: policy[key].copy() for key in ("stages", "required")}
+    for kind, target in routing.items():
+        if not isinstance(target, str) or target not in resolved:
+            raise ValueError(f"Unknown profile for routing.{kind}")
+    return resolved
+
+
+def project_policy(config):
+    """The original project policy, including for cards created before routing existed."""
+    return {"type": None, "profile": config["profile"],
+            "stages": config["stages"].copy(), "required": config["required"].copy()}
+
+
+def card_policy(config, kind=None):
+    """Select the immutable workflow for a new card. Only an omitted type uses the default."""
+    routing = config.get("routing", {})
+    if kind is not None and (not isinstance(kind, str) or kind == "default" or kind not in routing):
+        raise ValueError("Unknown card type. Run profiles to see configured types")
+    name = routing.get(kind if kind is not None else "default", config["profile"])
+    if name == config["profile"]:
+        return {**project_policy(config), "type": kind}
+    policy = PROFILES[name] if name in PROFILES else config["profiles"][name]
+    return {"type": kind, "profile": name,
+            "stages": policy["stages"].copy(), "required": policy["required"].copy()}
+
+
 def _normalize(data):
-    if data.keys() - _KEYS.keys():
+    if data.keys() - _KEYS.keys() - {"profiles", "routing"}:
         raise ValueError("Unknown configuration section")
     for section, keys in _KEYS.items():
         table = data.get(section, {})
@@ -64,19 +141,11 @@ def _normalize(data):
 
     project = data.get("project", {})
     workflow = data.get("workflow", {})
-    delivery = data.get("delivery", {})
     name = project.get("name")
     if not isinstance(name, str) or not name or not name.isprintable() or name != name.strip():
         raise ValueError("project.name must be a non-empty, single-line name")
     profile = project.get("profile", "minimal")
-    if profile == "custom":
-        if "stages" not in workflow or "required" not in delivery:
-            raise ValueError("A custom profile needs workflow.stages and delivery.required")
-        defaults = {}
-    elif isinstance(profile, str) and profile in PROFILES:
-        defaults = PROFILES[profile]
-    else:
-        raise ValueError("Unknown project.profile")
+    resolved = _resolve(data, profile)
 
     provider = project.get("provider", "local")
     repository = project.get("repository", "")
@@ -90,15 +159,19 @@ def _normalize(data):
 
         validate_repository(provider, repository)
 
-    return {
+    config = {
         "name": name,
         "profile": profile,
         "provider": provider,
         "repository": repository,
-        "stages": _labels("stages", workflow.get("stages", defaults.get("stages"))),
+        **resolved[profile],
         "priorities": _labels("priorities", workflow.get("priorities", _PRIORITIES)),
-        "required": _labels("required", delivery.get("required", defaults.get("required"))),
     }
+    if data.get("profiles"):
+        config["profiles"] = {name: resolved[name] for name in data["profiles"]}
+    if data.get("routing"):
+        config["routing"] = data["routing"].copy()
+    return config
 
 
 def parse(text: str) -> dict:

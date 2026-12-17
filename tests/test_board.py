@@ -1,4 +1,5 @@
 import concurrent.futures
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -176,6 +177,85 @@ class BoardTests(unittest.TestCase):
         self.cfg.write_text('[project]\nname="Example"\n')
         with self.assertRaisesRegex(ValueError, "Configuration"):
             self.act("claim")
+
+    def test_routes_can_change_without_rewriting_existing_cards(self):
+        self.init()
+        original = self.cfg.read_text()
+        self.cfg.write_text(original + """
+[profiles.published]
+extends = "software"
+stages = ["Draft", "Publish"]
+[routing]
+article = "published"
+""")
+        old = self.create(type="article")
+        self.cfg.write_text(original + '\n[routing]\narticle = "minimal"\n')
+        new = self.create("Second article", type="article")
+        self.assertEqual(new["required"], [])
+        self.assertEqual(self.run_request("show", id=1)["card"], old)
+        self.cfg.write_text(original)
+        self.act("claim")
+        self.act("move", stage="Publish")
+        self.prove("A1")
+        with self.assertRaisesRegex(ValueError, "gate:tests"):
+            self.act("deliver")
+        with self.assertRaisesRegex(ValueError, "independent"):
+            self.prove("gate:review")
+        self.prove("gate:review", actor="human:pat")
+        self.assertIn("gate:review", self.prove("A1", "Updated result")["missing"])
+        self.prove("gate:tests")
+        self.prove("gate:review", actor="human:pat")
+        self.assertEqual(self.act("deliver")["profile"], "published")
+
+    def test_new_routes_invalidate_previews_but_preserve_retries(self):
+        self.init()
+        original = self.cfg.read_text()
+        self.cfg.write_text(original + '\n[routing]\nfix = "software"\n')
+        request = dict(op="create", title="Fix", type="fix", accept=["Done"],
+                       next="Test", actor="bot:ci")
+        preview = board.run(self.root, request)
+        self.cfg.write_text(original + '\n[routing]\nfix = "production"\n')
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            board.run(self.root, request, preview["token"])
+        self.assertFalse(self.data.exists())
+        token = board.run(self.root, request)["token"]
+        board.run(self.root, request, token)
+        self.cfg.write_text(original)
+        replay = board.run(self.root, request, token)
+        self.assertTrue(replay["replayed"])
+        self.assertEqual(replay["card"]["profile"], "production")
+        self.assertEqual(replay["original_snapshot"]["type"], "fix")
+        with self.assertRaisesRegex(ValueError, "fixed"):
+            self.act("plan", type="other", next="Switch type")
+
+    def test_upgrade_legacy_snapshot_without_rerouting_or_rewriting_history(self):
+        self.init("software")
+        base = self.run_request("board")["project"]
+        # A pre-routing events row has only the board digest and a plain card snapshot.
+        legacy = dict(id=1, title="Original", issue=None, acceptance=["Done"], priority="P2",
+                      depends_on=[], stage="Testing", outcome=None, owner="ai:alex",
+                      owners=["ai:alex"], next="Check", blocker=None, evidence={})
+        self.data.mkdir()
+        path = self.data / "board.sqlite3"
+        with sqlite3.connect(path) as db:
+            db.execute(board._SCHEMA)
+            db.execute("INSERT INTO events VALUES (1, ?, ?, ?, ?, ?, ?)",
+                       ("legacy", board.digest(base), "2026-01-01", '{"op":"move"}',
+                        1, board.encode(legacy)))
+        db.close()
+        self.cfg.write_text(self.cfg.read_text() + '\n[routing]\ndefault = "minimal"\n')
+        before = path.read_bytes()
+        card = self.run_request("show", id=1)["card"]
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(card["profile"], "software")
+        self.assertEqual(self.create("New")["profile"], "minimal")
+        self.prove("A1")
+        with self.assertRaisesRegex(ValueError, "gate:review"):
+            self.act("deliver")
+        with sqlite3.connect(path) as db:
+            saved = db.execute("SELECT snapshot FROM events WHERE seq=1").fetchone()[0]
+            self.assertEqual(saved, board.encode(legacy))
+        db.close()
 
     def test_no_following_symlinks(self):
         self.init()

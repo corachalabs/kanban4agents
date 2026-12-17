@@ -48,6 +48,17 @@ CREATE TABLE IF NOT EXISTS events (
 """
 
 
+def board_pin(config):
+    # Keep the original project settings fixed. Routes only affect future cards.
+    # A versioned pin prevents an old client from applying project-wide rules to
+    # routed cards even if the routing table is later removed from the TOML.
+    return digest("card-policies-v1", project_settings(config))
+
+
+def project_settings(config):
+    return {k: v for k, v in config.items() if k not in ("profiles", "routing")}
+
+
 def load(db, config):
     # A crash between creating the file and committing the first event can
     # leave an empty SQLite database. Do not repair it during a preview.
@@ -56,25 +67,33 @@ def load(db, config):
     last = db.execute("SELECT token, board FROM events ORDER BY seq DESC LIMIT 1").fetchone()
     if not last:
         return {}, None
-    if last["board"] != digest(config):
+    if last["board"] not in (board_pin(config), digest(project_settings(config))):
         raise ValueError("Configuration differs from the original board. Restore its settings")
     rows = db.execute("""
         SELECT snapshot FROM events
         WHERE seq IN (SELECT MAX(seq) FROM events GROUP BY number)
     """)
     cards = [json.loads(row[0]) for row in rows]
+    for card in cards:
+        # Older snapshots predate per-card rules. Never route them through a new default.
+        if "profile" not in card:
+            card.update(profiles.project_policy(config))
     return {c["id"]: c for c in cards}, last["token"]
 
 
 def read(db, cards, config, request):
     op = request["op"]
+    if op == "profiles":
+        return {"default": profiles.card_policy(config),
+                "types": {key: profiles.card_policy(config, key)
+                          for key in config.get("routing", {}) if key != "default"}}
     if op == "show":
         card = workflow.lookup(cards, request["id"])
         rows = db.execute("SELECT seq, recorded, request, token FROM events WHERE number=? ORDER BY seq",
                           (card["id"],))
         history = [dict(row, request=json.loads(row["request"])) for row in rows]
-        return {"card": workflow.view(card, cards, config), "history": history}
-    items = [workflow.view(c, cards, config) for c in workflow.ordered(cards, config)
+        return {"card": workflow.view(card, cards), "history": history}
+    items = [workflow.view(c, cards) for c in workflow.ordered(cards, config)
              if not c["outcome"] or request.get("all")]
     if op == "next":
         available = (c for c in items if not c["owner"] and not c["blocker"] and not c["waiting_for"])
@@ -131,7 +150,7 @@ def run(root, request, token=None):
         if token or source == ":memory:":
             db.execute(_SCHEMA)
         cards, head = load(db, config)
-        if op in ("board", "next", "show"):
+        if op in ("board", "next", "show", "profiles"):
             return read(db, cards, config, request)
         if token:
             previous = db.execute("SELECT * FROM events WHERE token=?", (token,)).fetchone()
@@ -140,12 +159,12 @@ def run(root, request, token=None):
                     raise ValueError("Token belongs to a different request")
                 return {"applied": True, "replayed": True, "token": token,
                         "original_snapshot": json.loads(previous["snapshot"]),
-                        "card": workflow.view(cards[previous["number"]], cards, config)}
+                        "card": workflow.view(cards[previous["number"]], cards)}
 
         card = workflow.transition(cards, config, request)
         plan = digest(str(root), config, head, request, card)
         cards[card["id"]] = card
-        result = {"applied": bool(token), "token": plan, "card": workflow.view(card, cards, config)}
+        result = {"applied": bool(token), "token": plan, "card": workflow.view(card, cards)}
         if not token:
             return result
         if plan != token or profiles.parse(path.read_text(encoding="utf-8")) != config:
@@ -153,7 +172,7 @@ def run(root, request, token=None):
         db.execute("""
             INSERT INTO events (token, board, recorded, request, number, snapshot)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (plan, digest(config), datetime.now(timezone.utc).isoformat(),
+        """, (plan, board_pin(config), datetime.now(timezone.utc).isoformat(),
               encode(request), card["id"], encode(card)))
         stored = db.execute("SELECT snapshot FROM events WHERE token=?", (token,)).fetchone()
         if not stored or json.loads(stored[0]) != card:

@@ -63,7 +63,41 @@ Only `gate:review` has special independence rules. Its reviewer cannot be a curr
 
 An outstanding review already prevents delivery. If the owner explicitly blocked the card while waiting for an external decision, the owner first clears the blocker when the decision arrives. The reviewer can then record approval. Clearing a blocker never counts as proof.
 
-## Configuration and issue sources
+## Card types and inheritance
+
+These settings can be added to a project TOML. Here an urgent fix keeps all production gates while shortening the path to release. A study requires a report and sources. A survey adds a drafting stage to that study workflow.
+
+```toml
+[profiles.hotfix]
+extends = "production"
+stages = ["Backlog", "Doing", "Testing", "Release"]
+
+[profiles.study]
+extends = "minimal"
+required = ["report", "sources"]
+
+[profiles.survey]
+extends = "study"
+stages = ["Backlog", "Ready", "Doing", "Draft"]
+
+[routing]
+default = "production"
+bug = "hotfix"
+research = "study"
+poll = "survey"
+```
+
+```sh
+k4a profiles
+k4a create "Compare indexes" --type research --actor human:pat --accept "Latency compared" --next "Run benchmark"
+```
+
+- `profiles` shows the default and available types for new cards. In the example, `--type research` selects `study`. Type names are exact routing keys. An unknown or repeated type fails. Without `--type`, creation uses `routing.default` or falls back to `project.profile`.
+- Each profile can extend one preset or named parent. Omitted fields inherit. An explicit `stages` or `required` list replaces the entire inherited list. An empty `required` removes profile gates. Card acceptance criteria always apply. A standalone profile supplies both lists. Unknown parents, cycles and names that shadow presets are refused.
+- The project can use a named profile as its base. Explicit `workflow.stages` and `delivery.required` apply to that base and flow to children unless overridden. Priorities are shared across the board.
+- Creation records the chosen `type`, `profile`, `stages` and `required` on the card. They remain fixed through handoffs and future routing edits. Inspect them in the creation preview and later with `show ID`. A `null` type means the default was used.
+
+## Project settings and issue sources
 
 `init` writes explicit configuration. Customize the TOML before the first applied card. Explicit values override profile defaults. To use a custom flow, write a file like this one
 
@@ -82,4 +116,6 @@ required = ["proofread"]
 
 For external references, set `provider = "github"` and `repository = "owner/repo"` in the project table, or choose `"gitlab"` and a namespace/project path. The equivalent init options are `--provider` and `--repository`. Use the usual authenticated `gh` or `glab` CLI. `issue 29` performs a read on github.com or gitlab.com. `create ... --issue 29` adds a local reference using a number you verified. It makes no network request. No synchronization or remote writes occur.
 
-The first card pins the resolved board configuration. If settings change later, restore the original settings or start a separate board. Keep the project config and the local `.kanban4agents/board.sqlite3` together for recovery. Separate clones have separate boards. Use one trusted local filesystem. The SQLite write lock protects cooperating processes, not hostile actors. Each applied event invalidates all older pending previews. An identical replay returns `replayed: true`, the original snapshot and the current card. Never store secrets in arguments or evidence.
+The first card pins the project identity, provider, priority order and resolved base profile. Change `[routing]` and other profiles for future cards while keeping that base intact. Cards created before type support retain the original project rules even when a new default is set. Upgrade all clients sharing the board before writing. The first write prevents older clients from applying the wrong rules.
+
+Keep the project config and the local `.kanban4agents/board.sqlite3` together for recovery. Separate clones have separate boards. Use one trusted local filesystem. The SQLite write lock protects cooperating processes, not hostile actors. Each applied event invalidates all older pending previews. An identical replay returns `replayed: true`, the original snapshot and the current card. Never store secrets in arguments or evidence.

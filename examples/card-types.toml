@@ -1,0 +1,26 @@
+[project]
+name = "Search quality"
+profile = "production"
+
+[profiles.hotfix]
+extends = "production"
+stages = ["Backlog", "Doing", "Testing", "Release"]
+
+[profiles.research]
+extends = "minimal"
+required = ["report", "sources"]
+
+[profiles.documentation]
+extends = "minimal"
+required = ["review"]
+
+[profiles.runbook]
+extends = "documentation"
+stages = ["Backlog", "Draft", "Review"]
+
+[routing]
+default = "production"
+research = "research"
+documentation = "documentation"
+hotfix = "hotfix"
+runbook = "runbook"

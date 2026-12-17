@@ -33,11 +33,13 @@ def parser():
     init.add_argument("--provider", choices=("local", "github", "gitlab"), default="local")
     init.add_argument("--repository", help="Owner/repo, or a GitLab project path")
     command("board", "List cards in priority order").add_argument("--all", action="store_true")
+    command("profiles", "List the default and each configured card type with its effective rules")
     command("show", "Read one card and its history", card=True)
     command("next", "Suggest the highest-priority unowned card without blockers")
     command("issue", "Read one external issue by provider number", card=True)
     new = command("create", "Propose a new card", write=True)
     new.add_argument("title")
+    new.add_argument("--type", action="append", help="One card type. Omit for the default profile")
     new.add_argument("--accept", action="append", required=True, help="One criterion, repeatable")
     new.add_argument("--next", required=True)
     new.add_argument("--issue", type=int, help="Link a provider issue number without fetching it")
@@ -69,6 +71,10 @@ def parser():
 def main():
     args = vars(parser().parse_args())
     try:
+        if "type" in args:
+            if len(args["type"]) != 1:
+                raise ValueError("Specify --type only once")
+            args["type"] = args["type"][0]
         if args.pop("clear_dependencies", False):
             if "depends_on" in args:
                 raise ValueError("Choose either --clear-dependencies or --depends-on")

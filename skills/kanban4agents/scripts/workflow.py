@@ -3,7 +3,7 @@
 from copy import deepcopy
 import re
 
-from profiles import alias_for
+from profiles import alias_for, card_policy
 
 
 def text(value, field):
@@ -28,14 +28,14 @@ def outstanding(card, cards):
     return [n for n in card["depends_on"] if lookup(cards, n)["outcome"] != "Delivered"]
 
 
-def missing(card, config):
+def missing(card):
     keys = [f"A{i}" for i in range(1, len(card["acceptance"]) + 1)]
-    keys.extend("gate:" + gate for gate in config["required"])
+    keys.extend("gate:" + gate for gate in card["required"])
     return [key for key in keys if key not in card["evidence"]]
 
 
-def view(card, cards, config):
-    return dict(card, waiting_for=outstanding(card, cards), missing=missing(card, config))
+def view(card, cards):
+    return dict(card, waiting_for=outstanding(card, cards), missing=missing(card))
 
 
 def ordered(cards, config):
@@ -58,6 +58,7 @@ def validate_dependencies(number, dependencies, cards):
 
 
 def new_card(cards, config, change):
+    policy = card_policy(config, change.get("type"))
     title = text(change["title"], "Title")
     acceptance = [text(item, "Acceptance") for item in change["accept"]]
     if not acceptance or len(set(acceptance)) != len(acceptance):
@@ -75,7 +76,7 @@ def new_card(cards, config, change):
         "id": number, "title": title, "issue": issue, "acceptance": acceptance,
         "priority": change.get("priority", config["priorities"][-1]),
         "depends_on": validate_dependencies(number, change.get("depends_on", []), cards),
-        "stage": config["stages"][0], "outcome": None, "owner": None, "owners": [],
+        **policy, "stage": policy["stages"][0], "outcome": None, "owner": None, "owners": [],
         "next": text(change["next"], "Next action"), "blocker": None, "evidence": {},
     }
 
@@ -83,13 +84,15 @@ def new_card(cards, config, change):
 def transition(cards, config, change):
     actor = identity(change["actor"])
     op = change["op"]
-    stages = config["stages"]
     if "priority" in change and change["priority"] not in config["priorities"]:
         raise ValueError(f"Choose a priority from {config['priorities']}")
     if op == "create":
         return new_card(cards, config, change)
 
+    if "type" in change:
+        raise ValueError("A card type is fixed at creation")
     card = deepcopy(lookup(cards, change["id"]))
+    stages = card["stages"]
     if card["outcome"]:
         raise ValueError("Delivered cards are immutable")
     owner = card["owner"]
@@ -152,19 +155,19 @@ def transition(cards, config, change):
         card["stage"] = target
     elif op == "prove":
         key = change["key"]
-        if key not in missing(card, config) and key not in card["evidence"]:
+        if key not in missing(card) and key not in card["evidence"]:
             raise ValueError(f"Unknown evidence key {key}")
         card["evidence"][key] = {"actor": actor, "proof": text(change["proof"], "Proof")}
         # A changed acceptance result needs fresh review. Downstream release
         # receipts may arrive after review without invalidating the decision.
         if key.startswith("A"):
-            for gate in config["required"]:
+            for gate in card["required"]:
                 if alias_for(gate) == "review":
                     card["evidence"].pop("gate:" + gate, None)
     elif op == "deliver":
         if card["stage"] != stages[-1]:
             raise ValueError(f"Reach {stages[-1]} before delivery")
-        remaining = missing(card, config)
+        remaining = missing(card)
         if remaining:
             raise ValueError(f"Missing evidence for {remaining}")
         card.update(outcome="Delivered", stage=None, next=None)
