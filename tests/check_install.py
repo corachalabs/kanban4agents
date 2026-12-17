@@ -1,5 +1,6 @@
-"""Compare an installed k4a with a standalone copy of the skill, offline."""
+"""Compare the CLI and skill. Only --git installs a tool, in a temporary directory."""
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,17 @@ import unittest
 
 
 class InstallationCheck(unittest.TestCase):
+    def install(self, base):
+        source = f"git+https://github.com/corachalabs/kanban4agents.git@{self.options.git}"
+        env = dict(os.environ, UV_TOOL_DIR=str(base / "tools"), UV_TOOL_BIN_DIR=str(base / "bin"))
+
+        def run(*args):
+            subprocess.run(args, cwd=base, env=env, check=True, timeout=120)
+
+        run("uvx", "--from", source, "k4a", "--help")
+        run("uv", "tool", "install", source)
+        return base / "bin" / "k4a", run
+
     def test_shared_board(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -20,7 +32,11 @@ class InstallationCheck(unittest.TestCase):
         origin = Path(__file__).resolve().parents[1] / "skills/kanban4agents"
         copy = shutil.copytree(origin, base / "skill")
         script = [sys.executable, "-B", copy / "scripts/kanban.py"]
-        installed = [self.executable]
+        if self.options.git:
+            executable, run = self.install(base)
+        else:
+            executable = self.options.executable.resolve(strict=True)
+        installed = [executable]
 
         # A module on the user's search path must not replace the board implementation.
         (base / "board.py").write_text('raise ImportError("unrelated board")\n', encoding="utf-8")
@@ -59,13 +75,21 @@ class InstallationCheck(unittest.TestCase):
         receipt = call(installed, *create, "--apply", plan["token"])
         self.assertTrue(receipt["applied"])
         self.assertEqual(receipt["card"], plan["card"])
-        self.assertEqual(compare("board")["cards"], [receipt["card"]])
+        board = compare("board")
+        self.assertEqual(board["cards"], [receipt["card"]])
         self.assertEqual(compare("show", "1")["card"], receipt["card"])
         self.assertEqual(compare("next")["card"], receipt["card"])
 
+        if self.options.git:
+            run("uv", "tool", "uninstall", "kanban4agents")
+            self.assertFalse(executable.exists())
+            self.assertEqual(call(script, "board"), board)
+
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("Usage: python3 tests/check_install.py /path/to/k4a")
-    InstallationCheck.executable = Path(sys.argv.pop()).resolve(strict=True)
-    unittest.main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("executable", type=Path, nargs="?")
+    source.add_argument("--git", metavar="COMMIT")
+    InstallationCheck.options = parser.parse_args()
+    unittest.main(argv=[sys.argv[0]])

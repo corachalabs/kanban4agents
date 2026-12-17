@@ -36,3 +36,8 @@ jobs:
           uv build
           uv tool install dist/*.whl
           uv run --no-project --isolated python tests/check_install.py "$(uv tool dir --bin)/k4a"
+      - name: Verify the GitHub install, one-off usage and removal
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha }}
+        run: uv run --no-project --isolated python tests/check_install.py --git "$REVISION"
