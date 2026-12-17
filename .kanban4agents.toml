@@ -1,0 +1,33 @@
+[project]
+name = "Kanban4Agents"
+profile = "open-source"
+provider = "github"
+repository = "corachalabs/kanban4agents"
+
+[workflow]
+stages = ["Backlog", "Ready", "Doing", "Review", "Testing"]
+priorities = ["P0", "P1", "P2", "P3"]
+
+[delivery]
+required = ["tests", "review", "integration", "documentation"]
+
+[profiles.candidate]
+extends = "open-source"
+stages = ["Backlog", "Ready", "Doing", "Review", "Testing", "Package"]
+
+[classification]
+mode = "automatic"
+fallback = "candidate"
+allow_override = false
+
+[types.feature]
+profile = "open-source"
+description = "Board behavior, configuration, commands and policy evaluation."
+
+[types.safety]
+profile = "open-source"
+description = "Ownership, concurrency and recovery invariants that protect work in progress."
+
+[types.release]
+profile = "candidate"
+description = "Verify compatibility and prepare a local installable release candidate."
