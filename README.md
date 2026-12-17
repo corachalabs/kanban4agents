@@ -1,18 +1,80 @@
 # Kanban4Agents
 
-An agent skill and a Python CLI for people, AI assistants and automation sharing a local project board. A Coracha Labs preview.
+An agent skill and a Python command-line interface (CLI) for people, AI assistants and automation sharing a local project board. A Coracha Labs preview.
 
 A critical release can depend on a lower-priority fix. Kanban4Agents recommends the fix first. It records who owns the work, what needs to happen next and which acceptance checks still need evidence. The release becomes available when the fix reaches `Delivered`.
 
-## Try it locally
+## Get started
 
-Use Python 3.11 or newer. The local workflow uses only the standard library. Run the demonstration from the repository root
+The skill lets an agent manage a board from a conversation. You can also run the same Python commands yourself in a terminal or script. Both use Python 3.11 or newer and the standard library.
+
+### Install in Codex
+
+Paste this request into a **Codex chat** to install the skill from the `v0.1.0-alpha.3` tag.
+
+```text
+$skill-installer install https://github.com/corachalabs/kanban4agents/tree/v0.1.0-alpha.3/skills/kanban4agents
+```
+
+Installing the skill leaves your projects untouched. Open the project you want to manage and ask Codex to preview its configuration.
+
+> Use $kanban4agents to preview a new board for this project with the software profile. Show me the proposed settings before writing anything.
+
+If the project already has a board, try this instead.
+
+> Use $kanban4agents to show the highest-priority available task and explain why the other cards are waiting. Leave the board unchanged.
+
+### Install manually
+
+For an agent that supports local skills, copy the entire [kanban4agents directory](skills/kanban4agents) into its skills directory. Keep `SKILL.md`, `scripts/`, `references/` and `agents/` together. For a project-specific Codex installation, the file should end up at `.agents/skills/kanban4agents/SKILL.md` in the target project.
+
+<details>
+<summary>Optional alternative using Vercel's skills CLI</summary>
+
+If you already use [Vercel's skills CLI](https://github.com/vercel-labs/skills/blob/v1.11.0/docs/commands.md), run this from the target project with Node.js and npx available.
+
+```sh
+npx skills@1.11.0 add corachalabs/kanban4agents@v0.1.0-alpha.3 --skill kanban4agents --agent codex
+```
+
+This installs the skill for Codex in the current project. Use `--list` to inspect the available skills before installing. Only this optional installer needs Node.js.
+
+</details>
+
+### Run from a terminal
+
+The CLI is the Python script bundled with the skill. You can use it without an agent. From the root of a Kanban4Agents checkout, try the offline demo.
 
 ```sh
 python3 examples/demo.py
 ```
 
 The demo uses a temporary directory, synthetic evidence and two cards. It shows a refused delivery, an independent review and a newly unblocked release. It makes no network requests.
+
+To preview a board in another project, set `PROJECT` to an existing directory. If you already installed the skill, set `SKILL` to its installed directory instead.
+
+```sh
+SKILL="$PWD/skills/kanban4agents"
+PROJECT="/path/to/your/project"
+python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --profile software
+```
+
+Review the proposed TOML. To write `.kanban4agents.toml`, repeat the same command with `--apply TOKEN` using the returned token. Once configured, you can inspect the board and ask for the next available task.
+
+```sh
+python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
+python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" next
+```
+
+Commands return JSON. The [command guide](skills/kanban4agents/references/commands.md) defines a shell shortcut called `k4a` for these examples. Alpha.3 does not install a global `k4a` command. [Issue #15](https://github.com/corachalabs/kanban4agents/issues/15) tracks direct installation from GitHub.
+
+If you use [uv](https://docs.astral.sh/uv/guides/scripts/), you can also run the script directly from the checkout. This example selects Python 3.12 and displays the available commands.
+
+```sh
+uv run --python 3.12 skills/kanban4agents/scripts/kanban.py --help
+```
+
+Kanban4Agents does not bundle Python. By default, uv can [download a compatible interpreter](https://docs.astral.sh/uv/concepts/python-versions/#disabling-automatic-python-downloads) separately if it cannot find one locally. Pass `--no-python-downloads` to uv to require an existing interpreter.
 
 ## Choose a workflow for each card type
 
@@ -37,22 +99,6 @@ Try `python3 examples/classification.py` to compare three modes with simulated p
 | `automatic` | The proposal is applied without a separate classification approval unless overridden. |
 
 The skill interprets the type descriptions. The CLI can also classify from optional keywords without a model. Conflicting or missing signals in assisted and automatic modes select the conservative fallback. It must cover the required checks of every configured route. The card and its creation event preserve the decision and justification. Existing projects keep their routing behavior until classification is configured.
-
-## Use it in another project
-
-Copy the entire [skill folder](skills/kanban4agents) into your agent's skill directory under the name `kanban4agents`. The same directory also works directly as a standalone CLI. To preview initialization from this checkout
-
-```sh
-SKILL="$PWD/skills/kanban4agents"
-PROJECT="/path/to/your/project"
-python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --profile software
-```
-
-Review the proposed TOML. Append `--apply TOKEN` with the returned token to write it. Set the base profile and overrides before creating cards. The [command guide](skills/kanban4agents/references/commands.md) covers inheritance, routing, ownership, blockers and delivery.
-
-For an installed skill, try this request
-
-> Use $kanban4agents to show the highest-priority available task and explain why the other cards are waiting. Leave the board unchanged.
 
 ## Boundaries of this preview
 
