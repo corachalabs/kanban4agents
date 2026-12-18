@@ -34,6 +34,35 @@ class CLITests(unittest.TestCase):
         self.assertTrue(confirmed["applied"])
         return confirmed
 
+    def test_init_observes_by_default_with_a_preview_bound_opt_out(self):
+        args = ("init", "--name", "Atlas")
+        observed = self.call(*args)
+        self.assertIn('mode = "observe"', observed["config"])
+        disabled = self.call(*args, "--staleness", "off")
+        self.assertNotIn("[staleness]", disabled["config"])
+        self.assertNotEqual(observed["token"], disabled["token"])
+        self.call(*args, "--staleness", "off", "--apply", observed["token"], error=True)
+        self.assertEqual(list(self.project.iterdir()), [])
+        self.commit(*args, "--staleness", "off")
+        self.assertNotIn("staleness", self.call("board")["project"])
+
+    def test_inspect_live_thresholds_without_changing_the_card_or_event_log(self):
+        self.commit("init", "--name", "Atlas")
+        path = self.project / ".kanban4agents.toml"
+        path.write_text(path.read_text() + '\n[staleness.actors.ai]\nidle_after="5m"\n')
+        self.commit("create", "Test", "--actor", "ai:creator", "--accept", "OK", "--next", "Plan")
+        self.assertEqual(self.call("profiles", "--card", "1")["staleness"]["idle_after_seconds"], 86400)
+        self.commit("claim", "1", "--actor", "ai:owner")
+        history = self.call("show", "1")
+        self.assertEqual(self.call("profiles", "--card", "1"), {
+            "id": 1, "profile": "minimal", "stage": "Backlog", "owner": "ai:owner",
+            "staleness": {"mode": "observe", "idle_after_seconds": 300, "stalled_after_seconds": 259200},
+        })
+        self.assertIn("No card", self.call("profiles", "--card", "2", error=True)["error"])
+        self.assertEqual(self.call("show", "1"), history)
+        path.write_text(path.read_text().replace('"observe"', '"recover"'))
+        self.assertIn("Unsupported", self.call("board", error=True)["error"])
+
     def test_isolated_installation_and_delivery(self):
         self.commit("init", "--name", "Atlas")
         args = ["--actor", "bot:planner"]

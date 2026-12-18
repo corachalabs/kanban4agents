@@ -6,7 +6,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 
-from . import classification, profiles, sources, workflow
+from . import classification, profiles, sources, staleness, workflow
 
 
 def encode(value):
@@ -54,7 +54,9 @@ def board_pin(config):
 
 
 def project_settings(config):
-    return {k: v for k, v in config.items() if k not in ("profiles", "routing", "classification", "types")}
+    # Live observation settings may change without changing the historical board pin.
+    return {k: v for k, v in config.items()
+            if k not in ("profiles", "routing", "classification", "types", "staleness")}
 
 
 def load(db, config):
@@ -82,6 +84,10 @@ def load(db, config):
 def read(db, cards, config, request):
     op = request["op"]
     if op == "profiles":
+        if "card" in request:
+            card = workflow.lookup(cards, request["card"])
+            return {"id": card["id"], "profile": card["profile"], "stage": card["stage"],
+                    "owner": card["owner"], "staleness": staleness.for_card(config, card)}
         return classification.describe(config)
     if op == "show":
         card = workflow.lookup(cards, request["id"])
