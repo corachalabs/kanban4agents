@@ -141,16 +141,31 @@ See the [staleness policy](skills/kanban4agents/references/commands.md#staleness
 
 ## Develop and verify
 
-Run these commands from the repository root. The development environment includes Black. The installed CLI and the standalone skill use only the Python standard library.
+Run the **uv** commands from the repository root. The optional **mise** tasks run the same commands and select the uv version used in CI. Review `mise.toml` before trusting it. The CLI and standalone skill still use only the Python standard library.
+
+| Task | Direct commands | Optional shortcut |
+| --- | --- | --- |
+| Prepare the environment | `uv sync --locked` | `mise run setup` |
+| Format Python files | `uv run --locked black .` | `mise run format` |
+| Check formatting | `uv run --locked black --check --diff .` | `mise run lint` |
+| Run unit tests | `uv run --locked python -m unittest discover -s tests -v` | `mise run test` |
+| Run all local checks | Run lint and unit tests, then `uv run --locked python tests/check_hooks.py` and `uv build` | `mise run check` |
+
+Only `format` rewrites source files. Black uses 88 columns and targets Python 3.11. GitHub Actions checks formatting and exercises the hook in temporary repositories, including on changes to `lefthook.yml` or `mise.toml` alone.
+
+### Optional pre-commit check
+
+Setup leaves Git hooks alone. With uv on your PATH, enable the check explicitly.
 
 ```sh
-uv sync --locked
-uv run --locked black --check --diff .
-uv run --locked python -m unittest discover -s tests -v
-uv build
+uv run --locked python tools/hooks.py install
 ```
 
-Run `uv run --locked black .` to format the Python code, tests and examples before committing. Black uses an 88-character line length and targets Python 3.11. GitHub Actions runs the same read-only check on pull requests that touch Python files.
+Git shares the hook across linked worktrees. It skips branches without the staged-file helper. The installer refuses to replace an existing hook or change a custom `core.hooksPath`. To remove the project's hook, run `uv run --locked python tools/hooks.py uninstall` from a checkout containing the same installer.
+
+Lefthook checks temporary copies of the staged `.py` and `.pyi` files. It leaves the index and your working files untouched. If Black rejects a change, format the affected file with `uv run --locked black -- path/to/file.py`, review the diff and stage the intended changes again. Use `git add -p` to keep unrelated edits out of the commit.
+
+### Installation checks
 
 To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. To test a public commit from this repository, use `uv run --locked python tests/check_install.py --git COMMIT`. The latter runs `uvx`, then installs and removes the tool in a temporary directory and checks that the board survives.
 
