@@ -1,67 +1,15 @@
 """Exercise the opt-in Git hook in disposable repositories with the uv cache."""
 
 import os
-from pathlib import Path
-import shutil
-import subprocess
-import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+from git_fixture import GitFixture
 
 
-class HookCheck(unittest.TestCase):
+class HookCheck(GitFixture):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.repo = Path(tmp.name).resolve() / "scratch repo"
-        self.repo.mkdir()
-        self.env = {
-            k: v
-            for k, v in os.environ.items()
-            if not k.startswith(("GIT_", "LEFTHOOK"))
-            and k not in ("VIRTUAL_ENV", "UV_PROJECT", "UV_DIRECTORY")
-        }
-        self.env.update(
-            GIT_CONFIG_GLOBAL=os.devnull,
-            GIT_CONFIG_NOSYSTEM="1",
-            UV_OFFLINE="1",
-            UV_PROJECT_ENVIRONMENT=str(self.repo / ".venv"),
-        )
-        self.git("init", "--quiet")
-        self.git("config", "user.name", "Hook Test")
-        self.git("config", "user.email", "test@example.invalid")
-        for name in (
-            ".gitignore",
-            "pyproject.toml",
-            "uv.lock",
-            "README.md",
-            "lefthook.yml",
-        ):
-            shutil.copyfile(ROOT / name, self.repo / name)
-        for name in ("skills", "tools"):
-            shutil.copytree(ROOT / name, self.repo / name)
-        self.unrelated = self.repo / "other.py"
-        self.unrelated.write_text("other = 0\n")
-        self.git("add", ".")
-        self.git("commit", "-m", "Prepare fixture")
-        self.hook = self.repo / ".git/hooks/pre-commit"
-
-    def call(self, *args, cwd=None, fail=False):
-        result = subprocess.run(
-            args,
-            cwd=cwd or self.repo,
-            env=self.env,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=60,
-        )
-        self.assertEqual(result.returncode == 0, not fail, result.stdout)
-        return result.stdout
-
-    def git(self, *args, **kwargs):
-        return self.call("git", *args, **kwargs)
+        super().setUp()
+        self.env["UV_OFFLINE"] = "1"
 
     def manage(self, action, **kwargs):
         return self.call(

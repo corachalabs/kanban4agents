@@ -33,6 +33,8 @@ jobs:
           require-checksums: true
           enable-cache: false
           python-version: ${{ matrix.python }}
+      - name: Prepare linked worktrees from one uv cache
+        run: uv run --no-project --isolated python tests/check_worktrees.py
       - name: Check Python formatting with Black
         if: matrix.python == '3.11'
         run: uv run --locked black --check --diff .
