@@ -6,7 +6,9 @@ import threading
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/kanban4agents/scripts"))
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[1] / "skills/kanban4agents/scripts")
+)
 from kanban4agents import board
 
 
@@ -33,8 +35,14 @@ class BoardTests(unittest.TestCase):
         self.apply("init", name="Example", profile=profile)
 
     def create(self, title="Sort dates", **kwargs):
-        return self.apply("create", title=title, actor="human:pat", accept=["Oldest first"],
-                          next="Write a failing test", **kwargs)
+        return self.apply(
+            "create",
+            title=title,
+            actor="human:pat",
+            accept=["Oldest first"],
+            next="Write a failing test",
+            **kwargs,
+        )
 
     def act(self, op, number=1, actor="ai:alex", **kwargs):
         return self.apply(op, id=number, actor=actor, **kwargs)
@@ -49,7 +57,13 @@ class BoardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             board.run(self.root, dict(init, name="Another"), token)
         self.init()
-        new = dict(op="create", title="Search", accept=["First result"], next="Test", actor="bot:ci")
+        new = dict(
+            op="create",
+            title="Search",
+            accept=["First result"],
+            next="Test",
+            actor="bot:ci",
+        )
         preview = board.run(self.root, new)
         self.assertEqual(self.run_request("board")["cards"], [])
         self.assertFalse(self.data.exists())
@@ -68,6 +82,7 @@ class BoardTests(unittest.TestCase):
         self.init()
         self.create()
         start = threading.Barrier(2)
+
         def take(who):
             request = dict(op="claim", id=1, actor=who)
             token = board.run(self.root, request)["token"]
@@ -79,7 +94,9 @@ class BoardTests(unittest.TestCase):
             return who
 
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
-            winners = [name for name in pool.map(take, ["ai:first", "human:second"]) if name]
+            winners = [
+                name for name in pool.map(take, ["ai:first", "human:second"]) if name
+            ]
         self.assertEqual(len(winners), 1)
         result = self.run_request("show", id=1)
         self.assertEqual(result["card"]["owner"], winners[0])
@@ -101,7 +118,12 @@ class BoardTests(unittest.TestCase):
         self.create("Deploy", priority="P0", depends_on=[1])
         self.create("Document", priority="P1")
         self.assertEqual(self.run_request("next")["card"]["id"], 3)
-        self.act("block", 3, reason="Translation missing", until="Translated strings available")
+        self.act(
+            "block",
+            3,
+            reason="Translation missing",
+            until="Translated strings available",
+        )
         self.assertEqual(self.run_request("next")["card"]["id"], 1)
         with self.assertRaisesRegex(ValueError, "Blocked"):
             self.act("claim", 2)
@@ -122,7 +144,9 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(len(self.run_request("board", all=True)["cards"]), 3)
         with self.assertRaises(ValueError):
             self.act("plan", priority="P1")
-        self.assertFalse(self.act("unblock", 3, reason="Translation received")["blocker"])
+        self.assertFalse(
+            self.act("unblock", 3, reason="Translation received")["blocker"]
+        )
 
     def test_duplicate_and_dependency_cycles(self):
         self.init()
@@ -155,7 +179,9 @@ class BoardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "independent"):
                 self.prove("gate:review", actor=name)
         self.prove("gate:review", "Reviewed change 47", "human:pat")
-        moved = self.act("handoff", actor="bot:final", to="human:pat", next="Fix edge case")
+        moved = self.act(
+            "handoff", actor="bot:final", to="human:pat", next="Fix edge case"
+        )
         self.assertEqual(moved["missing"], ["gate:review"])
         self.prove("gate:review", "Reviewed change 48", "human:kim")
         self.assertEqual(self.act("deliver", actor="human:pat")["outcome"], "Delivered")
@@ -211,8 +237,14 @@ article = "published"
         self.init()
         original = self.cfg.read_text()
         self.cfg.write_text(original + '\n[routing]\nfix = "software"\n')
-        request = dict(op="create", title="Fix", type="fix", accept=["Done"],
-                       next="Test", actor="bot:ci")
+        request = dict(
+            op="create",
+            title="Fix",
+            type="fix",
+            accept=["Done"],
+            next="Test",
+            actor="bot:ci",
+        )
         preview = board.run(self.root, request)
         self.cfg.write_text(original + '\n[routing]\nfix = "production"\n')
         with self.assertRaisesRegex(ValueError, "Stale"):
@@ -233,19 +265,41 @@ article = "published"
         self.cfg.write_text('[project]\nname="Example"\nprofile="software"\n')
         base = self.run_request("board")["project"]
         # A pre-routing events row has only the board digest and a plain card snapshot.
-        legacy = dict(id=1, title="Original", issue=None, acceptance=["Done"], priority="P2",
-                      depends_on=[], stage="Testing", outcome=None, owner="ai:alex",
-                      owners=["ai:alex"], next="Check", blocker=None, evidence={})
+        legacy = dict(
+            id=1,
+            title="Original",
+            issue=None,
+            acceptance=["Done"],
+            priority="P2",
+            depends_on=[],
+            stage="Testing",
+            outcome=None,
+            owner="ai:alex",
+            owners=["ai:alex"],
+            next="Check",
+            blocker=None,
+            evidence={},
+        )
         self.data.mkdir()
         path = self.data / "board.sqlite3"
         with sqlite3.connect(path) as db:
             db.execute(board._SCHEMA)
-            db.execute("INSERT INTO events VALUES (1, ?, ?, ?, ?, ?, ?)",
-                       ("legacy", board.digest(base), "2026-01-01", '{"op":"move"}',
-                        1, board.encode(legacy)))
+            db.execute(
+                "INSERT INTO events VALUES (1, ?, ?, ?, ?, ?, ?)",
+                (
+                    "legacy",
+                    board.digest(base),
+                    "2026-01-01",
+                    '{"op":"move"}',
+                    1,
+                    board.encode(legacy),
+                ),
+            )
         db.close()
-        self.cfg.write_text(self.cfg.read_text() + '\n[routing]\ndefault = "minimal"\n'
-                            '\n[staleness]\nmode = "observe"\n')
+        self.cfg.write_text(
+            self.cfg.read_text() + '\n[routing]\ndefault = "minimal"\n'
+            '\n[staleness]\nmode = "observe"\n'
+        )
         before = path.read_bytes()
         card = self.run_request("show", id=1)["card"]
         self.assertEqual(path.read_bytes(), before)
@@ -291,9 +345,16 @@ required = ["field check"]
 
     def test_two_identical_first_writes_are_idempotent(self):
         self.init()
-        new = dict(op="create", title="Search", accept=["Found"], next="Test", actor="human:pat")
+        new = dict(
+            op="create",
+            title="Search",
+            accept=["Found"],
+            next="Test",
+            actor="human:pat",
+        )
         token = board.run(self.root, new)["token"]
         start = threading.Barrier(2)
+
         def apply_first(_):
             start.wait(timeout=4)
             return board.run(self.root, new, token)
@@ -315,7 +376,9 @@ required = ["field check"]
         self.assertTrue((self.data / ".gitignore").exists())
 
     def test_review_alias_and_changes_to_acceptance(self):
-        self.cfg.write_text('[project]\nname="Example"\n[delivery]\nrequired=["Ｒeview","tests"]\n')
+        self.cfg.write_text(
+            '[project]\nname="Example"\n[delivery]\nrequired=["Ｒeview","tests"]\n'
+        )
         self.create()
         self.act("claim")
         self.prove("A1")

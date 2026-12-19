@@ -8,8 +8,12 @@ from .profiles import alias_for, text
 
 
 def identity(value):
-    if not isinstance(value, str) or not re.fullmatch(r"(human|ai|bot):[A-Za-z0-9][A-Za-z0-9._-]{0,79}", value):
-        raise ValueError("Use a stable identity such as human:alex, ai:builder or bot:ci")
+    if not isinstance(value, str) or not re.fullmatch(
+        r"(human|ai|bot):[A-Za-z0-9][A-Za-z0-9._-]{0,79}", value
+    ):
+        raise ValueError(
+            "Use a stable identity such as human:alex, ai:builder or bot:ci"
+        )
     return value
 
 
@@ -36,6 +40,7 @@ def view(card, cards):
 def ordered(cards, config):
     def rank(card):
         return config["priorities"].index(card["priority"]), card["id"]
+
     return sorted(cards.values(), key=rank)
 
 
@@ -60,7 +65,9 @@ def new_card(cards, config, change):
     policy = classification.decide(config, change, title, acceptance)
     issue = change.get("issue")
     if issue is not None and (issue < 1 or config["provider"] == "local"):
-        raise ValueError("A linked issue needs a positive number and a configured provider")
+        raise ValueError(
+            "A linked issue needs a positive number and a configured provider"
+        )
     for item in cards.values():
         if issue is not None and issue == item["issue"]:
             raise ValueError(f"Issue already linked to card #{item['id']}")
@@ -68,11 +75,22 @@ def new_card(cards, config, change):
             raise ValueError(f"Open card #{item['id']} already has that title")
     number = max(cards, default=0) + 1
     return {
-        "id": number, "title": title, "issue": issue, "acceptance": acceptance,
+        "id": number,
+        "title": title,
+        "issue": issue,
+        "acceptance": acceptance,
         "priority": change.get("priority", config["priorities"][-1]),
-        "depends_on": validate_dependencies(number, change.get("depends_on", []), cards),
-        **policy, "stage": policy["stages"][0], "outcome": None, "owner": None, "owners": [],
-        "next": text(change["next"], "Next action"), "blocker": None, "evidence": {},
+        "depends_on": validate_dependencies(
+            number, change.get("depends_on", []), cards
+        ),
+        **policy,
+        "stage": policy["stages"][0],
+        "outcome": None,
+        "owner": None,
+        "owners": [],
+        "next": text(change["next"], "Next action"),
+        "blocker": None,
+        "evidence": {},
     }
 
 
@@ -86,7 +104,13 @@ def transition(cards, config, change):
 
     if "type" in change:
         raise ValueError("A card type is fixed at creation")
-    if change.keys() & {"suggest", "ambiguous", "override_type", "override_reason", "classification"}:
+    if change.keys() & {
+        "suggest",
+        "ambiguous",
+        "override_type",
+        "override_reason",
+        "classification",
+    }:
         raise ValueError("Classification is fixed at creation")
     card = deepcopy(lookup(cards, change["id"]))
     stages = card["stages"]
@@ -104,7 +128,9 @@ def transition(cards, config, change):
 
     waiting = outstanding(card, cards)
     if op in ("claim", "move", "prove", "deliver") and (waiting or card["blocker"]):
-        raise ValueError(f"Blocked. Check the blocker and pending dependencies {waiting}")
+        raise ValueError(
+            f"Blocked. Check the blocker and pending dependencies {waiting}"
+        )
 
     if "next" in change:
         card["next"] = text(change["next"], "Next action")
@@ -119,7 +145,8 @@ def transition(cards, config, change):
             card["owners"].append(target)
         # A reviewer taking over execution can no longer be independent.
         card["evidence"] = {
-            k: v for k, v in card["evidence"].items()
+            k: v
+            for k, v in card["evidence"].items()
             if not (alias_for(k) == "gate:review" and v["actor"] == target)
         }
     elif op == "plan":
@@ -133,8 +160,10 @@ def transition(cards, config, change):
                 card["depends_on"] = deps
                 card["evidence"].clear()
     elif op == "block":
-        card["blocker"] = {"reason": text(change["reason"], "Reason"),
-                           "until": text(change["until"], "Unblock condition")}
+        card["blocker"] = {
+            "reason": text(change["reason"], "Reason"),
+            "until": text(change["until"], "Unblock condition"),
+        }
     elif op == "unblock":
         if not card["blocker"]:
             raise ValueError("No explicit blocker to clear")
@@ -144,7 +173,9 @@ def transition(cards, config, change):
         target = change["stage"]
         current = stages.index(card["stage"])
         if target not in stages:
-            raise ValueError(f"Unknown stage. Choose from {stages}. Use deliver for closure")
+            raise ValueError(
+                f"Unknown stage. Choose from {stages}. Use deliver for closure"
+            )
         if stages.index(target) > current + 1:
             raise ValueError(f"Next stage is {stages[current+1]}")
         if stages.index(target) < current:
@@ -154,7 +185,10 @@ def transition(cards, config, change):
         key = change["key"]
         if key not in missing(card) and key not in card["evidence"]:
             raise ValueError(f"Unknown evidence key {key}")
-        card["evidence"][key] = {"actor": actor, "proof": text(change["proof"], "Proof")}
+        card["evidence"][key] = {
+            "actor": actor,
+            "proof": text(change["proof"], "Proof"),
+        }
         # A changed acceptance result needs fresh review. Downstream release
         # receipts may arrive after review without invalidating the decision.
         if key.startswith("A"):

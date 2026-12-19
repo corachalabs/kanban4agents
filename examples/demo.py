@@ -6,7 +6,6 @@ import subprocess
 import sys
 import tempfile
 
-
 CLI = Path(__file__).resolve().parents[1] / "skills/kanban4agents/scripts/kanban.py"
 
 
@@ -14,7 +13,9 @@ def demo(project):
     def call(*args, rejected=False):
         result = subprocess.run(
             [sys.executable, "-B", str(CLI), "--root", project, *args],
-            text=True, capture_output=True, timeout=10,
+            text=True,
+            capture_output=True,
+            timeout=10,
         )
         expected = 1 if rejected else 0
         if result.returncode != expected:
@@ -32,17 +33,39 @@ def demo(project):
             state = card["outcome"] or card["stage"]
             if card["waiting_for"]:
                 state = "Waiting on #" + str(card["waiting_for"][0])
-            print(f"{card['id']:<4} {card['priority']:<10} {card['title']:<20} "
-                  f"{state:<14} {card['owner'] or '-'}")
+            print(
+                f"{card['id']:<4} {card['priority']:<10} {card['title']:<20} "
+                f"{state:<14} {card['owner'] or '-'}"
+            )
         print("Next available card #" + str(call("next")["card"]["id"]))
 
     lead = ("--actor", "human:riley")
     worker = ("--actor", "ai:ember")
     simulate("init", "--name", "Sample project", "--profile", "software")
-    simulate("create", "Sort quantities", "--accept", "2 precedes 10", "--priority", "P1",
-             "--next", "Test numerical order", *lead)
-    simulate("create", "Publish example", "--accept", "Public page shows the sorted sample",
-             "--next", "Verify the sample", "--priority", "P0", "--depends-on", "1", *lead)
+    simulate(
+        "create",
+        "Sort quantities",
+        "--accept",
+        "2 precedes 10",
+        "--priority",
+        "P1",
+        "--next",
+        "Test numerical order",
+        *lead,
+    )
+    simulate(
+        "create",
+        "Publish example",
+        "--accept",
+        "Public page shows the sorted sample",
+        "--next",
+        "Verify the sample",
+        "--priority",
+        "P0",
+        "--depends-on",
+        "1",
+        *lead,
+    )
     board()
     simulate("claim", "1", *worker)
     for stage in ("Ready", "Doing", "Review", "Testing"):
@@ -51,7 +74,9 @@ def demo(project):
     simulate("prove", "1", "gate:tests", "Demo fixture 17 passed", *worker)
     rejection = call("deliver", "1", *worker, rejected=True)
     print("\nDelivery refused. " + rejection["error"])
-    simulate("prove", "1", "gate:review", "Simulated review 18 approved fixture 17", *lead)
+    simulate(
+        "prove", "1", "gate:review", "Simulated review 18 approved fixture 17", *lead
+    )
     simulate("deliver", "1", *worker)
     print("Independent review recorded. Delivery accepted.\n")
     board()

@@ -7,7 +7,6 @@ from graphlib import CycleError, TopologicalSorter
 
 from . import staleness as staleness_policy
 
-
 _BASE = ["Backlog", "Ready", "Doing"]
 _DEV = _BASE + ["Review", "Testing"]
 _SHIPPING = ["tests", "review", "integration", "documentation"]
@@ -77,13 +76,19 @@ def _resolve(data, project_profile):
     nodes = {**PROFILES, **definitions}
     if project_profile == "custom":
         if "stages" not in workflow or "required" not in delivery:
-            raise ValueError("A custom profile needs workflow.stages and delivery.required")
+            raise ValueError(
+                "A custom profile needs workflow.stages and delivery.required"
+            )
         nodes["custom"] = {}
     if not isinstance(project_profile, str) or project_profile not in nodes:
         raise ValueError("Unknown project.profile")
     graph = TopologicalSorter()
     for name, spec in nodes.items():
-        if not isinstance(spec, dict) or spec.keys() - {"extends", "stages", "required"}:
+        if not isinstance(spec, dict) or spec.keys() - {
+            "extends",
+            "stages",
+            "required",
+        }:
             raise ValueError(f"Expected extends, stages or required in profiles.{name}")
         # An explicit project override must not mask a malformed definition.
         for field in ("stages", "required"):
@@ -112,7 +117,9 @@ def _resolve(data, project_profile):
             if "required" in delivery:
                 policy["required"] = _labels("required", delivery["required"])
         if not {"stages", "required"} <= policy.keys():
-            raise ValueError(f"Profile {name} needs a parent or both stages and required")
+            raise ValueError(
+                f"Profile {name} needs a parent or both stages and required"
+            )
         resolved[name] = {key: policy[key].copy() for key in ("stages", "required")}
     for kind, target in routing.items():
         if not isinstance(target, str) or target not in resolved:
@@ -122,14 +129,20 @@ def _resolve(data, project_profile):
 
 def project_policy(config):
     """The original project policy, including for cards created before routing existed."""
-    return {"type": None, "profile": config["profile"],
-            "stages": config["stages"].copy(), "required": config["required"].copy()}
+    return {
+        "type": None,
+        "profile": config["profile"],
+        "stages": config["stages"].copy(),
+        "required": config["required"].copy(),
+    }
 
 
 def card_policy(config, kind=None):
     """Select the immutable workflow for a new card. Only an omitted type uses the default."""
     routing = config.get("routing", {})
-    if kind is not None and (not isinstance(kind, str) or kind == "default" or kind not in routing):
+    if kind is not None and (
+        not isinstance(kind, str) or kind == "default" or kind not in routing
+    ):
         raise ValueError("Unknown card type. Run profiles to see configured types")
     name = routing.get(kind if kind is not None else "default", config["profile"])
     return named_policy(config, name, kind)
@@ -139,15 +152,25 @@ def named_policy(config, name, kind=None):
     if name == config["profile"]:
         return {**project_policy(config), "type": kind}
     policy = PROFILES[name] if name in PROFILES else config["profiles"][name]
-    return {"type": kind, "profile": name,
-            "stages": policy["stages"].copy(), "required": policy["required"].copy()}
+    return {
+        "type": kind,
+        "profile": name,
+        "stages": policy["stages"].copy(),
+        "required": policy["required"].copy(),
+    }
 
 
 def _classification(data, config, resolved):
     """Validate opt-in classification and combine descriptive types with existing routes."""
     settings = data.get("classification")
-    if not isinstance(settings, dict) or settings.keys() - {"mode", "fallback", "allow_override"}:
-        raise ValueError("Expected [classification] with mode, fallback and allow_override")
+    if not isinstance(settings, dict) or settings.keys() - {
+        "mode",
+        "fallback",
+        "allow_override",
+    }:
+        raise ValueError(
+            "Expected [classification] with mode, fallback and allow_override"
+        )
     mode = settings.get("mode")
     if mode not in ("explicit", "assisted", "automatic"):
         raise ValueError("Choose explicit, assisted or automatic classification")
@@ -155,7 +178,9 @@ def _classification(data, config, resolved):
     if not isinstance(override, bool):
         raise ValueError("classification.allow_override must be a boolean")
     if mode == "explicit" and override:
-        raise ValueError("Explicit classification cannot override a proposal. Set allow_override to false")
+        raise ValueError(
+            "Explicit classification cannot override a proposal. Set allow_override to false"
+        )
 
     definitions = data.get("types", {})
     if not isinstance(definitions, dict) or "default" in definitions:
@@ -163,7 +188,11 @@ def _classification(data, config, resolved):
     routing = config.setdefault("routing", {})
     types = {}
     for kind, spec in definitions.items():
-        if not isinstance(spec, dict) or spec.keys() - {"profile", "description", "keywords"}:
+        if not isinstance(spec, dict) or spec.keys() - {
+            "profile",
+            "description",
+            "keywords",
+        }:
             raise ValueError(f"Invalid definition for types.{kind}")
         name = spec.get("profile", routing.get(kind))
         if not isinstance(name, str) or name not in resolved:
@@ -189,26 +218,47 @@ def _classification(data, config, resolved):
         # A catch-all must never waive a check that a plausible route would require.
         if mode != "explicit":
             covered = {alias_for(g) for g in resolved[fallback]["required"]}
-            missing = {g for name in (config["profile"], *routing.values())
-                       for g in resolved[name]["required"] if alias_for(g) not in covered}
+            missing = {
+                g
+                for name in (config["profile"], *routing.values())
+                for g in resolved[name]["required"]
+                if alias_for(g) not in covered
+            }
             if missing:
-                raise ValueError(f"Classification fallback lacks required gates {sorted(missing)}")
-    config["classification"] = {"mode": mode, "fallback": fallback, "allow_override": override}
+                raise ValueError(
+                    f"Classification fallback lacks required gates {sorted(missing)}"
+                )
+    config["classification"] = {
+        "mode": mode,
+        "fallback": fallback,
+        "allow_override": override,
+    }
     config["types"] = types
 
 
 def _normalize(data):
-    if data.keys() - _KEYS.keys() - {"profiles", "routing", "classification", "types", "staleness"}:
+    if (
+        data.keys()
+        - _KEYS.keys()
+        - {"profiles", "routing", "classification", "types", "staleness"}
+    ):
         raise ValueError("Unknown configuration section")
     for section, keys in _KEYS.items():
         table = data.get(section, {})
         if not isinstance(table, dict) or table.keys() - keys:
-            raise ValueError(f"Expected a [{section}] table with keys from {sorted(keys)}")
+            raise ValueError(
+                f"Expected a [{section}] table with keys from {sorted(keys)}"
+            )
 
     project = data.get("project", {})
     workflow = data.get("workflow", {})
     name = project.get("name")
-    if not isinstance(name, str) or not name or not name.isprintable() or name != name.strip():
+    if (
+        not isinstance(name, str)
+        or not name
+        or not name.isprintable()
+        or name != name.strip()
+    ):
         raise ValueError("project.name must be a non-empty, single-line name")
     profile = project.get("profile", "minimal")
     resolved = _resolve(data, profile)
@@ -240,7 +290,9 @@ def _normalize(data):
     if "classification" in data or "types" in data:
         _classification(data, config, resolved)
     if "staleness" in data:
-        settings = staleness_policy.normalize(data["staleness"], data.get("profiles", {}), resolved, config)
+        settings = staleness_policy.normalize(
+            data["staleness"], data.get("profiles", {}), resolved, config
+        )
         if settings["mode"] != "off":
             config["staleness"] = settings
     return config
@@ -254,13 +306,24 @@ def parse(text: str) -> dict:
 
 
 def render(
-    name: str, profile: str = "minimal", provider: str = "local", repository: str = "",
-    *, staleness: str = "observe",
+    name: str,
+    profile: str = "minimal",
+    provider: str = "local",
+    repository: str = "",
+    *,
+    staleness: str = "observe",
 ) -> str:
     """Generate an editable configuration with explicit workflow and gate defaults."""
-    config = _normalize({"project": {
-        "name": name, "profile": profile, "provider": provider, "repository": repository,
-    }})
+    config = _normalize(
+        {
+            "project": {
+                "name": name,
+                "profile": profile,
+                "provider": provider,
+                "repository": repository,
+            }
+        }
+    )
     sections = []
     for section, keys in _KEYS.items():
         lines = [f"[{section}]"]

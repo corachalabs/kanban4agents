@@ -16,12 +16,19 @@ def validate_repository(provider: str, repository: str) -> None:
     if len(parts) < 2 or (provider == "github" and len(parts) != 2):
         raise ValueError("Expected owner/repository or a GitLab group/project path")
     for part in parts:
-        if not re.fullmatch(r"[A-Za-z0-9_.][A-Za-z0-9_.-]*", part) or part in (".", ".."):
+        if not re.fullmatch(r"[A-Za-z0-9_.][A-Za-z0-9_.-]*", part) or part in (
+            ".",
+            "..",
+        ):
             raise ValueError("Invalid repository path component")
 
 
 def _text(value: object) -> str:
-    if not isinstance(value, str) or not value.strip() or re.search(r"[\x00-\x1f\x7f-\x9f]", value):
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or re.search(r"[\x00-\x1f\x7f-\x9f]", value)
+    ):
         raise ValueError("Invalid issue text")
     return value
 
@@ -55,7 +62,9 @@ def read_issue(provider: str, repository: str, number: int) -> dict:
     except subprocess.TimeoutExpired:
         raise ValueError(f"{cli} issue lookup timed out") from None
     except (OSError, subprocess.SubprocessError):
-        raise ValueError(f"{cli} could not read this issue. Check access and authentication") from None
+        raise ValueError(
+            f"{cli} could not read this issue. Check access and authentication"
+        ) from None
 
     try:
         issue = json.loads(result.stdout)
@@ -72,7 +81,9 @@ def read_issue(provider: str, repository: str, number: int) -> dict:
             raise ValueError
         url = _text(issue["html_url" if github else "web_url"])
         routes = ("issues",) if github else ("-/issues", "-/work_items")
-        valid_urls = {f"https://{host}/{repository.lower()}/{route}/{number}" for route in routes}
+        valid_urls = {
+            f"https://{host}/{repository.lower()}/{route}/{number}" for route in routes
+        }
         if not url.isascii() or url.lower() not in valid_urls:
             raise ValueError
         labels = issue["labels"]

@@ -3,7 +3,6 @@
 import re
 from datetime import datetime, timedelta, timezone
 
-
 MODES = ("off", "observe")
 DEFAULTS = {"idle_after": "24h", "stalled_after": "72h"}
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -29,8 +28,12 @@ def _thresholds(table, path):
         raise ValueError(f"Expected idle_after or stalled_after in {path}")
     result = {}
     for key, value in table.items():
-        if not isinstance(value, str) or not re.fullmatch(r"[1-9][0-9]{0,13}[smhd]", value):
-            raise ValueError(f"{path}.{key} needs a positive duration such as 30m, 24h or 3d")
+        if not isinstance(value, str) or not re.fullmatch(
+            r"[1-9][0-9]{0,13}[smhd]", value
+        ):
+            raise ValueError(
+                f"{path}.{key} needs a positive duration such as 30m, 24h or 3d"
+            )
         seconds = int(value[:-1]) * _UNITS[value[-1]]
         if seconds >= (timedelta.max.days + 1) * 86400:
             raise ValueError(f"{path}.{key} exceeds the supported duration")
@@ -46,14 +49,21 @@ def _resolve(settings, profile, stage, kind):
         **settings["actors"].get(kind, {}),
     }
     if policy["idle_after_seconds"] >= policy["stalled_after_seconds"]:
-        raise ValueError("idle_after must be shorter than stalled_after "
-                         f"(profile={profile}, stage={stage}, actor={kind})")
+        raise ValueError(
+            "idle_after must be shorter than stalled_after "
+            f"(profile={profile}, stage={stage}, actor={kind})"
+        )
     return policy
 
 
 def normalize(raw, definitions, resolved, config):
     """Validate every layer, even dormant overrides, before accepting the TOML."""
-    if not isinstance(raw, dict) or raw.keys() - DEFAULTS.keys() - {"mode", "profiles", "stages", "actors"}:
+    if not isinstance(raw, dict) or raw.keys() - DEFAULTS.keys() - {
+        "mode",
+        "profiles",
+        "stages",
+        "actors",
+    }:
         raise ValueError("Invalid [staleness] settings")
     mode = _mode(raw.get("mode"))
     names = {config["profile"], *definitions, *config.get("routing", {}).values()}
@@ -63,7 +73,11 @@ def normalize(raw, definitions, resolved, config):
     stages = {stage for name in names for stage in resolved[name]["stages"]}
     defaults = {key: raw.get(key, value) for key, value in DEFAULTS.items()}
     settings = {"mode": mode, "defaults": _thresholds(defaults, "staleness")}
-    for group, allowed in (("profiles", resolved), ("stages", stages), ("actors", _KINDS)):
+    for group, allowed in (
+        ("profiles", resolved),
+        ("stages", stages),
+        ("actors", _KINDS),
+    ):
         table = raw.get(group, {})
         if not isinstance(table, dict):
             raise ValueError(f"Expected a table for staleness.{group}")
@@ -97,10 +111,15 @@ def for_card(config, card):
     if not settings or settings["mode"] == "off":
         return {"mode": "off"}
     kind = card["owner"].partition(":")[0] if card["owner"] else None
-    return {"mode": "observe", **_resolve(settings, card["profile"], card["stage"], kind)}
+    return {
+        "mode": "observe",
+        **_resolve(settings, card["profile"], card["stage"], kind),
+    }
 
 
-def threshold_reached(policy, signal: str, since: datetime, *, evaluated_at: datetime) -> bool:
+def threshold_reached(
+    policy, signal: str, since: datetime, *, evaluated_at: datetime
+) -> bool:
     """Compare exact elapsed time, independently of the clock recording events."""
     if _mode(policy["mode"]) == "off":
         return False

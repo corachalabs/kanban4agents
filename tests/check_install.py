@@ -13,8 +13,14 @@ import unittest
 
 class InstallationCheck(unittest.TestCase):
     def install(self, base):
-        source = f"git+https://github.com/corachalabs/kanban4agents.git@{self.options.git}"
-        env = dict(os.environ, UV_TOOL_DIR=str(base / "tools"), UV_TOOL_BIN_DIR=str(base / "bin"))
+        source = (
+            f"git+https://github.com/corachalabs/kanban4agents.git@{self.options.git}"
+        )
+        env = dict(
+            os.environ,
+            UV_TOOL_DIR=str(base / "tools"),
+            UV_TOOL_BIN_DIR=str(base / "bin"),
+        )
 
         def run(*args):
             subprocess.run(args, cwd=base, env=env, check=True, timeout=120)
@@ -39,16 +45,23 @@ class InstallationCheck(unittest.TestCase):
         installed = [executable]
 
         # A module on the user's search path must not replace the board implementation.
-        (base / "board.py").write_text('raise ImportError("unrelated board")\n', encoding="utf-8")
+        (base / "board.py").write_text(
+            'raise ImportError("unrelated board")\n', encoding="utf-8"
+        )
         env = dict(os.environ, PYTHONPATH=str(base))
-        help_text = subprocess.check_output([*installed, "--help"], cwd=base, env=env,
-                                            text=True, timeout=10)
+        help_text = subprocess.check_output(
+            [*installed, "--help"], cwd=base, env=env, text=True, timeout=10
+        )
         self.assertIn("--root", help_text)
 
         def call(command, *args, error=False):
             result = subprocess.run(
-                [*command, "--root", project, *args], cwd=base, env=env,
-                text=True, capture_output=True, timeout=10,
+                [*command, "--root", project, *args],
+                cwd=base,
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=10,
             )
             self.assertEqual(result.returncode, 1 if error else 0, result.stderr)
             self.assertEqual(result.stdout if error else result.stderr, "")
@@ -65,8 +78,16 @@ class InstallationCheck(unittest.TestCase):
         self.assertEqual(list(project.iterdir()), [])
         self.assertTrue(call(script, *init, "--apply", plan["token"])["applied"])
 
-        create = ("create", "Sort", "--actor", "bot:planner", "--accept", "Ascending",
-                  "--next", "Add tests")
+        create = (
+            "create",
+            "Sort",
+            "--actor",
+            "bot:planner",
+            "--accept",
+            "Ascending",
+            "--next",
+            "Add tests",
+        )
         plan = call(script, *create)
         self.assertFalse(plan["applied"])
         self.assertEqual(plan, call(installed, *create))
