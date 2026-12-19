@@ -23,7 +23,12 @@ module-root = "skills/kanban4agents/scripts"
 dev = [
     "black==26.12.0",
     "lefthook==2.3.3",
+    "pytest==9.2.0",
 ]
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
 
 [tool.black]
 line-length = 88
