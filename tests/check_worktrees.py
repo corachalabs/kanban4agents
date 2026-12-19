@@ -57,6 +57,15 @@ class WorktreeCheck(GitFixture):
         package = checkout / "skills/kanban4agents/scripts/kanban4agents"
         self.assertEqual(Path(source).resolve(), package / "__init__.py")
 
+        # A default sync must not install the local property-testing plugin.
+        self.call(
+            scripts / f"python{suffix}",
+            "-I",
+            "-c",
+            "from importlib.util import find_spec\nassert find_spec('hypothesis') is None",
+            cwd=checkout,
+        )
+
         lock = tomllib.loads((checkout / "uv.lock").read_text(encoding="utf-8"))
         versions = {pkg["name"]: pkg["version"] for pkg in lock["package"]}
         for tool, flag in (("black", "--version"), ("lefthook", "version")):

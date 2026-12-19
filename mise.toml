@@ -21,3 +21,9 @@ run = [
     "uv run --locked python tests/check_worktrees.py",
     "uv build",
 ]
+
+[tasks.check-full]
+run = [
+    { task = "check" },
+    "uv run --locked --isolated --group properties python -m pytest -q properties",
+]

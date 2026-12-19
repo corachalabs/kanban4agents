@@ -149,7 +149,8 @@ Run the **uv** commands from the repository root. The optional **mise** tasks ru
 | Format Python files | `uv run --locked black .` | `mise run format` |
 | Check formatting | `uv run --locked black --check --diff .` | `mise run lint` |
 | Run unit tests | `uv run --locked python -m pytest -q` | `mise run test` |
-| Run all local checks | Run lint and unit tests, then `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
+| Run standard checks | Run lint and unit tests, then `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
+| Run full local checks | Run the standard checks, then `uv run --locked --isolated --group properties python -m pytest -q properties` | `mise run check-full` |
 
 Only `format` rewrites source files. Black uses 88 columns and targets Python 3.11. GitHub Actions checks formatting and exercises the hook in temporary repositories, including on changes to `lefthook.yml` or `mise.toml` alone.
 
@@ -166,7 +167,15 @@ uv run --locked python -m pytest -q --lf
 
 For a failing `unittest` subtest, use `-k` with the parent method name. If the cache has no recorded failures, `--lf` runs the full suite.
 
-Run the full suite before submitting a change. With Python alone, `python3 -m unittest discover -s tests -v` runs only the legacy `test_*.py` cases. The `check_*.py` scripts run separately because they need Git, uv or an installed CLI. The worktree check can start with an empty package cache, and the installation checks run without pytest.
+Run the standard checks before submitting a change. With Python alone, `python3 -m unittest discover -s tests -v` runs only the legacy `test_*.py` cases. The `check_*.py` scripts run separately because they need Git, uv or an installed CLI. The worktree check can start with an empty package cache, and the installation checks run without pytest.
+
+### Local property tests
+
+Run `mise run check-full` or the direct commands above when changing complex rules or their property tests. Record the revision, command and local result on the issue. GitHub Actions verifies the standard suite separately.
+
+Default pytest discovery stays in `tests/`. Only the full local check adds the optional `properties` group in a temporary environment, keeping Hypothesis out of the worktree's `.venv`, hooks and hosted CI. The first run may download packages. Keep `.hypothesis/` local to each worktree.
+
+The [staleness property](properties/test_staleness_boundaries.py) varies durations and UTC offsets over 100 reproducible examples. It checks both thresholds just before, at and after the boundary. If a property finds a bug, reproduce the smallest failing example as a deterministic test in `tests/` so CI covers the fix without Hypothesis.
 
 ### Work in parallel branches
 
