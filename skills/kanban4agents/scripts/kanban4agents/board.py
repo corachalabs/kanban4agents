@@ -55,8 +55,11 @@ def board_pin(config):
 
 def project_settings(config):
     # Live observation settings may change without changing the historical board pin.
-    return {k: v for k, v in config.items()
-            if k not in ("profiles", "routing", "classification", "types", "staleness")}
+    return {
+        k: v
+        for k, v in config.items()
+        if k not in ("profiles", "routing", "classification", "types", "staleness")
+    }
 
 
 def load(db, config):
@@ -64,11 +67,15 @@ def load(db, config):
     # leave an empty SQLite database. Do not repair it during a preview.
     if not db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone():
         return {}, None
-    last = db.execute("SELECT token, board FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+    last = db.execute(
+        "SELECT token, board FROM events ORDER BY seq DESC LIMIT 1"
+    ).fetchone()
     if not last:
         return {}, None
     if last["board"] not in (board_pin(config), digest(project_settings(config))):
-        raise ValueError("Configuration differs from the original board. Restore its settings")
+        raise ValueError(
+            "Configuration differs from the original board. Restore its settings"
+        )
     rows = db.execute("""
         SELECT snapshot FROM events
         WHERE seq IN (SELECT MAX(seq) FROM events GROUP BY number)
@@ -86,13 +93,20 @@ def read(db, cards, config, request):
     if op == "profiles":
         if "card" in request:
             card = workflow.lookup(cards, request["card"])
-            return {"id": card["id"], "profile": card["profile"], "stage": card["stage"],
-                    "owner": card["owner"], "staleness": staleness.for_card(config, card)}
+            return {
+                "id": card["id"],
+                "profile": card["profile"],
+                "stage": card["stage"],
+                "owner": card["owner"],
+                "staleness": staleness.for_card(config, card),
+            }
         return classification.describe(config)
     if op == "show":
         card = workflow.lookup(cards, request["id"])
-        rows = db.execute("SELECT seq, recorded, request, token, snapshot FROM events WHERE number=? ORDER BY seq",
-                          (card["id"],))
+        rows = db.execute(
+            "SELECT seq, recorded, request, token, snapshot FROM events WHERE number=? ORDER BY seq",
+            (card["id"],),
+        )
         history = []
         for row in rows:
             event = dict(row, request=json.loads(row["request"]))
@@ -103,10 +117,17 @@ def read(db, cards, config, request):
                     event["classification"] = decision
             history.append(event)
         return {"card": workflow.view(card, cards), "history": history}
-    items = [workflow.view(c, cards) for c in workflow.ordered(cards, config)
-             if not c["outcome"] or request.get("all")]
+    items = [
+        workflow.view(c, cards)
+        for c in workflow.ordered(cards, config)
+        if not c["outcome"] or request.get("all")
+    ]
     if op == "next":
-        available = (c for c in items if not c["owner"] and not c["blocker"] and not c["waiting_for"])
+        available = (
+            c
+            for c in items
+            if not c["owner"] and not c["blocker"] and not c["waiting_for"]
+        )
         return {"card": next(available, None)}
     return {"project": config, "cards": items}
 
@@ -132,12 +153,18 @@ def run(root, request, token=None):
             raise ValueError("Use --confirmed-by only when applying a creation preview")
         confirmer = workflow.identity(proposal.pop("confirmed_by"))
     if op == "init":
-        return initialize(root, path, {k: v for k, v in request.items() if k != "op"}, token)
+        return initialize(
+            root, path, {k: v for k, v in request.items() if k != "op"}, token
+        )
     if not path.is_file():
-        raise ValueError("No .kanban4agents.toml in this project. Check --root or run init")
+        raise ValueError(
+            "No .kanban4agents.toml in this project. Check --root or run init"
+        )
     config = profiles.parse(path.read_text(encoding="utf-8"))
     if op == "issue":
-        return sources.read_issue(config["provider"], config["repository"], request["id"])
+        return sources.read_issue(
+            config["provider"], config["repository"], request["id"]
+        )
 
     if token and not database.exists():
         # A bad first token should not create a directory, journal or empty database.
@@ -171,32 +198,55 @@ def run(root, request, token=None):
         if op in ("board", "next", "show", "profiles"):
             return read(db, cards, config, request)
         if token:
-            previous = db.execute("SELECT * FROM events WHERE token=?", (token,)).fetchone()
+            previous = db.execute(
+                "SELECT * FROM events WHERE token=?", (token,)
+            ).fetchone()
             if previous:
                 if json.loads(previous["request"]) != request:
                     raise ValueError("Token belongs to a different request")
-                return {"applied": True, "replayed": True, "token": token,
-                        "original_snapshot": json.loads(previous["snapshot"]),
-                        "card": workflow.view(cards[previous["number"]], cards)}
+                return {
+                    "applied": True,
+                    "replayed": True,
+                    "token": token,
+                    "original_snapshot": json.loads(previous["snapshot"]),
+                    "card": workflow.view(cards[previous["number"]], cards),
+                }
 
         card = workflow.transition(cards, config, proposal)
         plan = digest(str(root), config, head, proposal, card)
         cards[card["id"]] = card
         if not token:
-            result = {"applied": False, "token": plan, "card": workflow.view(card, cards)}
+            result = {
+                "applied": False,
+                "token": plan,
+                "card": workflow.view(card, cards),
+            }
             if op == "create" and "classification" in card:
-                result["confirmation_required"] = classification.needs_confirmation(card)
+                result["confirmation_required"] = classification.needs_confirmation(
+                    card
+                )
             return result
         if plan != token or profiles.parse(path.read_text(encoding="utf-8")) != config:
             raise ValueError("Stale or mismatched preview. Preview again")
         if op == "create":
             classification.confirm(card, confirmer)
-        db.execute("""
+        db.execute(
+            """
             INSERT INTO events (token, board, recorded, request, number, snapshot)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (plan, board_pin(config), datetime.now(timezone.utc).isoformat(),
-              encode(request), card["id"], encode(card)))
-        stored = db.execute("SELECT snapshot FROM events WHERE token=?", (token,)).fetchone()
+        """,
+            (
+                plan,
+                board_pin(config),
+                datetime.now(timezone.utc).isoformat(),
+                encode(request),
+                card["id"],
+                encode(card),
+            ),
+        )
+        stored = db.execute(
+            "SELECT snapshot FROM events WHERE token=?", (token,)
+        ).fetchone()
         if not stored or json.loads(stored[0]) != card:
             raise ValueError("Stored card did not match the preview")
         return {"applied": True, "token": plan, "card": workflow.view(card, cards)}

@@ -7,10 +7,17 @@ import sys
 import tempfile
 import unittest
 
-
 CLI = Path(__file__).resolve().parents[1] / "skills/kanban4agents/scripts/kanban.py"
-CREATE = ("create", "Update the guide", "--actor", "ai:ember", "--accept", "Examples current",
-          "--next", "Check examples")
+CREATE = (
+    "create",
+    "Update the guide",
+    "--actor",
+    "ai:ember",
+    "--accept",
+    "Examples current",
+    "--next",
+    "Check examples",
+)
 REASON = "Only the guide changes"
 
 
@@ -20,7 +27,8 @@ class ClassificationCLITests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.project = Path(tmp.name)
         self.mode = mode
-        (self.project / ".kanban4agents.toml").write_text(f"""
+        (self.project / ".kanban4agents.toml").write_text(
+            f"""
 [project]
 name = "Atlas"
 profile = "software"
@@ -37,12 +45,17 @@ description = "Documentation only"
 [types.fix]
 profile = "production"
 description = "Live changes"
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
 
     def call(self, *args, error=False):
         result = subprocess.run(
             [sys.executable, "-B", str(CLI), "--root", str(self.project), *args],
-            cwd=self.project, text=True, capture_output=True, timeout=10,
+            cwd=self.project,
+            text=True,
+            capture_output=True,
+            timeout=10,
         )
         self.assertEqual(result.returncode, 1 if error else 0, result.stderr)
         return json.loads(result.stderr if error else result.stdout)
@@ -89,16 +102,25 @@ description = "Live changes"
         self.configure("assisted")
         args = (*CREATE, "--suggest", "docs", "--reason", REASON)
         plan = self.preview(args)
-        for confirmation in ([], ["--confirmed-by", "ai:other"], ["--confirmed-by", "ai:ember"]):
+        for confirmation in (
+            [],
+            ["--confirmed-by", "ai:other"],
+            ["--confirmed-by", "ai:ember"],
+        ):
             with self.subTest(confirmation=confirmation):
-                result = self.call(*args, "--apply", plan["token"], *confirmation, error=True)
+                result = self.call(
+                    *args, "--apply", plan["token"], *confirmation, error=True
+                )
                 self.assertIn("error", result)
         self.assertEqual(self.call("board", "--all")["cards"], [])
         self.apply_and_check_history(args, plan, "human:pat")
 
     def test_automatic_requires_an_explained_suggestion(self):
         self.configure("automatic")
-        self.assertIn("error", self.call(*CREATE, "--type", "docs", "--reason", REASON, error=True))
+        self.assertIn(
+            "error",
+            self.call(*CREATE, "--type", "docs", "--reason", REASON, error=True),
+        )
         self.assertIn("error", self.call(*CREATE, "--suggest", "docs", error=True))
         args = (*CREATE, "--suggest", "docs", "--reason", REASON)
         self.apply_and_check_history(args, self.preview(args))
@@ -111,5 +133,7 @@ description = "Live changes"
                 self.configure(mode)
                 plan = self.preview(args, reason, fallback=True)
                 if mode == "assisted":
-                    self.assertIn("error", self.call(*args, "--apply", plan["token"], error=True))
+                    self.assertIn(
+                        "error", self.call(*args, "--apply", plan["token"], error=True)
+                    )
                 self.apply_and_check_history(args, plan, confirmer)

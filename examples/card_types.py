@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 
-
 HERE = Path(__file__).resolve().parent
 CLI = HERE.parent / "skills/kanban4agents/scripts/kanban.py"
 
@@ -18,7 +17,9 @@ def demo(root):
     def call(*args, rejected=False):
         result = subprocess.run(
             [sys.executable, "-B", CLI, "--root", root, *args],
-            text=True, capture_output=True, timeout=10,
+            text=True,
+            capture_output=True,
+            timeout=10,
         )
         if result.returncode != (1 if rejected else 0):
             raise RuntimeError(result.stderr or result.stdout)
@@ -37,7 +38,9 @@ def demo(root):
         ("research", "Compare indexes", "Report names the faster index"),
     ]:
         route = ("--type", kind) if kind else ()
-        card = apply("create", title, *route, "--accept", criterion, "--next", title, *actor)
+        card = apply(
+            "create", title, *route, "--accept", criterion, "--next", title, *actor
+        )
         print(f"#{card['id']}  {card['type'] or '(default)'} -> {card['profile']}")
         print("  Stages  " + " / ".join(card["stages"]))
         print("  Gates   " + ", ".join(card["required"]))

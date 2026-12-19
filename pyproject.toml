@@ -18,3 +18,12 @@ Repository = "https://github.com/corachalabs/kanban4agents"
 
 [tool.uv.build-backend]
 module-root = "skills/kanban4agents/scripts"
+
+[dependency-groups]
+dev = [
+    "black==26.12.0",
+]
+
+[tool.black]
+line-length = 88
+target-version = ["py311"]

@@ -8,8 +8,11 @@ from .profiles import alias_for, card_policy, named_policy, text
 def describe(config):
     result = {
         "default": card_policy(config),
-        "types": {key: {**card_policy(config, key), **config.get("types", {}).get(key, {})}
-                  for key in config.get("routing", {}) if key != "default"},
+        "types": {
+            key: {**card_policy(config, key), **config.get("types", {}).get(key, {})}
+            for key in config.get("routing", {})
+            if key != "default"
+        },
     }
     if "classification" in config:
         settings = config["classification"]
@@ -36,7 +39,9 @@ def _matches(config, title, acceptance):
 def _proposal(config, change, matches):
     if "type" in change:
         raise ValueError("Use --suggest with --reason, or --ambiguous with --reason")
-    if "ambiguous" in change and (change["ambiguous"] is not True or "suggest" in change):
+    if "ambiguous" in change and (
+        change["ambiguous"] is not True or "suggest" in change
+    ):
         raise ValueError("Choose either --suggest or --ambiguous")
     if "suggest" in change or "ambiguous" in change:
         reason = text(change.get("reason"), "Classification --reason")
@@ -50,8 +55,11 @@ def _proposal(config, change, matches):
             raise ValueError("Pair --reason with --suggest or --ambiguous")
         kind = next(iter(matches)) if len(matches) == 1 else None
         source = "rules"
-        reason = ("Matched configured keywords for " + ", ".join(sorted(matches))
-                  if matches else "No proposal or configured keyword matched")
+        reason = (
+            "Matched configured keywords for " + ", ".join(sorted(matches))
+            if matches
+            else "No proposal or configured keyword matched"
+        )
 
     conflict = None
     if change.get("ambiguous"):
@@ -68,8 +76,16 @@ def _proposal(config, change, matches):
 def decide(config, change, title, acceptance):
     settings = config.get("classification")
     if settings is None:
-        if change.keys() & {"suggest", "ambiguous", "reason", "override_type", "override_reason"}:
-            raise ValueError("Configure [classification] before submitting a classification decision")
+        if change.keys() & {
+            "suggest",
+            "ambiguous",
+            "reason",
+            "override_type",
+            "override_reason",
+        }:
+            raise ValueError(
+                "Configure [classification] before submitting a classification decision"
+            )
         return card_policy(config, change.get("type"))
 
     mode = settings["mode"]
@@ -93,18 +109,27 @@ def decide(config, change, title, acceptance):
     if change.keys() & {"override_type", "override_reason"}:
         if mode == "explicit" or not settings["allow_override"] or conflict:
             raise ValueError("An override is not permitted for this classification")
-        override_reason = text(change.get("override_reason"), "Override --override-reason")
+        override_reason = text(
+            change.get("override_reason"), "Override --override-reason"
+        )
         target = text(change.get("override_type"), "Override --override-type")
         if target == proposed:
             raise ValueError("An override must select a different type")
         policy = card_policy(config, target)
 
     policy["classification"] = {
-        "mode": mode, "actor": change["actor"], "source": source, "reason": reason,
-        "suggested_type": proposed, "keyword_matches": matches,
-        "fallback_used": bool(conflict), "fallback_reason": conflict,
-        "type": policy["type"], "profile": policy["profile"],
-        "override_reason": override_reason, "confirmed_by": None,
+        "mode": mode,
+        "actor": change["actor"],
+        "source": source,
+        "reason": reason,
+        "suggested_type": proposed,
+        "keyword_matches": matches,
+        "fallback_used": bool(conflict),
+        "fallback_reason": conflict,
+        "type": policy["type"],
+        "profile": policy["profile"],
+        "override_reason": override_reason,
+        "confirmed_by": None,
     }
     return policy
 
@@ -117,8 +142,14 @@ def needs_confirmation(card):
 def confirm(card, confirmer):
     """Attach the human acknowledgement to the already checked preview at apply time."""
     if needs_confirmation(card):
-        if not confirmer or not confirmer.startswith("human:") or confirmer == card["classification"]["actor"]:
-            raise ValueError("Classification requires --confirmed-by human:NAME from a different person")
+        if (
+            not confirmer
+            or not confirmer.startswith("human:")
+            or confirmer == card["classification"]["actor"]
+        ):
+            raise ValueError(
+                "Classification requires --confirmed-by human:NAME from a different person"
+            )
         card["classification"]["confirmed_by"] = confirmer
     elif confirmer is not None:
         raise ValueError("Unexpected --confirmed-by for this classification")

@@ -22,7 +22,10 @@ class CLITests(unittest.TestCase):
     def call(self, *args, error=False):
         result = subprocess.run(
             [sys.executable, "-B", str(self.cli), "--root", str(self.project), *args],
-            cwd=self.project.parent, text=True, capture_output=True, timeout=10,
+            cwd=self.project.parent,
+            text=True,
+            capture_output=True,
+            timeout=10,
         )
         self.assertEqual(result.returncode, 1 if error else 0, result.stderr)
         return json.loads(result.stderr if error else result.stdout)
@@ -50,15 +53,39 @@ class CLITests(unittest.TestCase):
         self.commit("init", "--name", "Atlas")
         path = self.project / ".kanban4agents.toml"
         path.write_text(path.read_text() + '\n[staleness.actors.ai]\nidle_after="5m"\n')
-        self.commit("create", "Test", "--actor", "ai:creator", "--accept", "OK", "--next", "Plan")
-        self.assertEqual(self.call("profiles", "--card", "1")["staleness"]["idle_after_seconds"], 86400)
+        self.commit(
+            "create",
+            "Test",
+            "--actor",
+            "ai:creator",
+            "--accept",
+            "OK",
+            "--next",
+            "Plan",
+        )
+        self.assertEqual(
+            self.call("profiles", "--card", "1")["staleness"]["idle_after_seconds"],
+            86400,
+        )
         self.commit("claim", "1", "--actor", "ai:owner")
         history = self.call("show", "1")
-        self.assertEqual(self.call("profiles", "--card", "1"), {
-            "id": 1, "profile": "minimal", "stage": "Backlog", "owner": "ai:owner",
-            "staleness": {"mode": "observe", "idle_after_seconds": 300, "stalled_after_seconds": 259200},
-        })
-        self.assertIn("No card", self.call("profiles", "--card", "2", error=True)["error"])
+        self.assertEqual(
+            self.call("profiles", "--card", "1"),
+            {
+                "id": 1,
+                "profile": "minimal",
+                "stage": "Backlog",
+                "owner": "ai:owner",
+                "staleness": {
+                    "mode": "observe",
+                    "idle_after_seconds": 300,
+                    "stalled_after_seconds": 259200,
+                },
+            },
+        )
+        self.assertIn(
+            "No card", self.call("profiles", "--card", "2", error=True)["error"]
+        )
         self.assertEqual(self.call("show", "1"), history)
         path.write_text(path.read_text().replace('"observe"', '"recover"'))
         self.assertIn("Unsupported", self.call("board", error=True)["error"])
@@ -66,9 +93,22 @@ class CLITests(unittest.TestCase):
     def test_isolated_installation_and_delivery(self):
         self.commit("init", "--name", "Atlas")
         args = ["--actor", "bot:planner"]
-        self.commit("create", "Sort", "--accept", "Ascending", "--next", "Add tests", *args)
-        self.commit("create", "Ship", "--accept", "Verified", "--next", "Plan",
-                    "--priority", "P0", "--depends-on", "1", *args)
+        self.commit(
+            "create", "Sort", "--accept", "Ascending", "--next", "Add tests", *args
+        )
+        self.commit(
+            "create",
+            "Ship",
+            "--accept",
+            "Verified",
+            "--next",
+            "Plan",
+            "--priority",
+            "P0",
+            "--depends-on",
+            "1",
+            *args,
+        )
         self.assertEqual(self.call("next")["card"]["title"], "Sort")
         self.commit("claim", "1", *args)
         self.commit("move", "1", "Ready", *args)
@@ -84,6 +124,18 @@ class CLITests(unittest.TestCase):
         self.assertIn("error", self.call("board", error=True))
         self.commit("init", "--name", "Studio")
         self.assertIn("error", self.call("issue", "5", error=True))
-        self.assertIn("error", self.call("create", "Blank", "--accept", " ",
-                                         "--actor", "ai:m", "--next", "Try", error=True))
+        self.assertIn(
+            "error",
+            self.call(
+                "create",
+                "Blank",
+                "--accept",
+                " ",
+                "--actor",
+                "ai:m",
+                "--next",
+                "Try",
+                error=True,
+            ),
+        )
         self.assertFalse((self.project / ".kanban4agents").exists())
