@@ -141,13 +141,16 @@ See the [staleness policy](skills/kanban4agents/references/commands.md#staleness
 
 ## Develop and verify
 
-Use uv from the repository root to create the project environment, run the tests and build the source archive and wheel.
+Run these commands from the repository root. The development environment includes Black. The installed CLI and the standalone skill use only the Python standard library.
 
 ```sh
 uv sync --locked
+uv run --locked black --check --diff .
 uv run --locked python -m unittest discover -s tests -v
 uv build
 ```
+
+Run `uv run --locked black .` to format the Python code, tests and examples before committing. Black uses an 88-character line length and targets Python 3.11. GitHub Actions runs the same read-only check on pull requests that touch Python files.
 
 To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. To test a public commit from this repository, use `uv run --locked python tests/check_install.py --git COMMIT`. The latter runs `uvx`, then installs and removes the tool in a temporary directory and checks that the board survives.
 

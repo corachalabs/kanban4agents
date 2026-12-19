@@ -6,6 +6,8 @@ on:
       - ".github/workflows/cli.yml"
       - "pyproject.toml"
       - "uv.lock"
+      - "**/*.py"
+      - "**/*.pyi"
       - "skills/kanban4agents/**"
       - "tests/**"
 
@@ -29,6 +31,9 @@ jobs:
           require-checksums: true
           enable-cache: false
           python-version: ${{ matrix.python }}
+      - name: Check Python formatting with Black
+        if: matrix.python == '3.11'
+        run: uv run --locked black --check --diff .
       - name: Run unit tests
         run: uv run --locked python -m unittest discover -s tests -v
       - name: Compare the installed wheel and the standalone skill
