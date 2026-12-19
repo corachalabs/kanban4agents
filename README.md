@@ -149,9 +149,17 @@ Run the **uv** commands from the repository root. The optional **mise** tasks ru
 | Format Python files | `uv run --locked black .` | `mise run format` |
 | Check formatting | `uv run --locked black --check --diff .` | `mise run lint` |
 | Run unit tests | `uv run --locked python -m unittest discover -s tests -v` | `mise run test` |
-| Run all local checks | Run lint and unit tests, then `uv run --locked python tests/check_hooks.py` and `uv build` | `mise run check` |
+| Run all local checks | Run lint and unit tests, then `uv run --locked python tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
 
 Only `format` rewrites source files. Black uses 88 columns and targets Python 3.11. GitHub Actions checks formatting and exercises the hook in temporary repositories, including on changes to `lefthook.yml` or `mise.toml` alone.
+
+### Work in parallel branches
+
+Run `uv sync --locked` in each Git worktree. Keep a separate `.venv` in each one so the editable install points to that checkout. Avoid setting `UV_PROJECT_ENVIRONMENT` to a shared absolute path. Use `uv cache dir` to check which package cache each worktree uses.
+
+With the same Python version and all locked packages cached, try `uv sync --locked --offline` in a fresh worktree. If a package is missing, rerun `uv sync --locked` with network access.
+
+Run `uv run --locked python tests/check_worktrees.py` to verify this behavior. The test prepares two temporary Git worktrees. Only the first setup may fetch packages. After the second setup runs offline, the test checks both editable installs, Black, Lefthook and the shared Git hook.
 
 ### Optional pre-commit check
 
