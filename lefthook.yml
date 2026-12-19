@@ -1,0 +1,4 @@
+pre-commit:
+  jobs:
+    - name: Check staged Python with Black
+      run: uv run --locked python tools/check_staged.py
