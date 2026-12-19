@@ -229,7 +229,8 @@ article = "published"
             self.act("plan", type="other", next="Switch type")
 
     def test_upgrade_legacy_snapshot_without_rerouting_or_rewriting_history(self):
-        self.init("software")
+        # A pre-routing board has no staleness table in its original digest.
+        self.cfg.write_text('[project]\nname="Example"\nprofile="software"\n')
         base = self.run_request("board")["project"]
         # A pre-routing events row has only the board digest and a plain card snapshot.
         legacy = dict(id=1, title="Original", issue=None, acceptance=["Done"], priority="P2",
@@ -243,7 +244,8 @@ article = "published"
                        ("legacy", board.digest(base), "2026-01-01", '{"op":"move"}',
                         1, board.encode(legacy)))
         db.close()
-        self.cfg.write_text(self.cfg.read_text() + '\n[routing]\ndefault = "minimal"\n')
+        self.cfg.write_text(self.cfg.read_text() + '\n[routing]\ndefault = "minimal"\n'
+                            '\n[staleness]\nmode = "observe"\n')
         before = path.read_bytes()
         card = self.run_request("show", id=1)["card"]
         self.assertEqual(path.read_bytes(), before)

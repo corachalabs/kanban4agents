@@ -121,6 +121,16 @@ Try `python3 examples/classification.py` to compare three modes with simulated p
 
 The skill interprets the type descriptions. The CLI can also classify from optional keywords without a model. Conflicting or missing signals in assisted and automatic modes select the conservative fallback. It must cover the required checks of every configured route. The card and its creation event preserve the decision and justification. Existing projects keep their routing behavior until classification is configured.
 
+## Set staleness thresholds
+
+The alpha.4 development checkout adds an observation policy. The pinned alpha.3 installations above predate this feature. Use `uv run --locked k4a` from the checkout to try it.
+
+- Existing boards stay off until you opt in. Their history stays intact.
+- New boards use `observe` with 24 hours for inactivity and 72 hours without progress. Use `init --staleness off` to keep the previous configuration format.
+- Run `profiles --card 1` on a configured project to inspect the effective thresholds for card 1. This reads the policy only. Health reports, reminders and recovery are separate work.
+
+See the [staleness policy](skills/kanban4agents/references/commands.md#staleness-policy) for inheritance, examples and compatibility.
+
 ## Boundaries of this preview
 
 - The local SQLite board is authoritative. Processes sharing one project directory serialize updates. Separate clones and hosts do not synchronize.

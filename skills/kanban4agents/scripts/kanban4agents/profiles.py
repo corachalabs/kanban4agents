@@ -5,6 +5,8 @@ import tomllib
 import unicodedata
 from graphlib import CycleError, TopologicalSorter
 
+from . import staleness as staleness_policy
+
 
 _BASE = ["Backlog", "Ready", "Doing"]
 _DEV = _BASE + ["Review", "Testing"]
@@ -196,7 +198,7 @@ def _classification(data, config, resolved):
 
 
 def _normalize(data):
-    if data.keys() - _KEYS.keys() - {"profiles", "routing", "classification", "types"}:
+    if data.keys() - _KEYS.keys() - {"profiles", "routing", "classification", "types", "staleness"}:
         raise ValueError("Unknown configuration section")
     for section, keys in _KEYS.items():
         table = data.get(section, {})
@@ -237,6 +239,10 @@ def _normalize(data):
         config["routing"] = data["routing"].copy()
     if "classification" in data or "types" in data:
         _classification(data, config, resolved)
+    if "staleness" in data:
+        settings = staleness_policy.normalize(data["staleness"], data.get("profiles", {}), resolved, config)
+        if settings["mode"] != "off":
+            config["staleness"] = settings
     return config
 
 
@@ -248,7 +254,8 @@ def parse(text: str) -> dict:
 
 
 def render(
-    name: str, profile: str = "minimal", provider: str = "local", repository: str = ""
+    name: str, profile: str = "minimal", provider: str = "local", repository: str = "",
+    *, staleness: str = "observe",
 ) -> str:
     """Generate an editable configuration with explicit workflow and gate defaults."""
     config = _normalize({"project": {
@@ -262,4 +269,4 @@ def render(
                 # Printable strings and lists of them share JSON and TOML syntax.
                 lines.append(f"{key} = {json.dumps(value, ensure_ascii=False)}")
         sections.append("\n".join(lines))
-    return "\n\n".join(sections) + "\n"
+    return "\n\n".join(sections) + "\n" + staleness_policy.render(staleness)

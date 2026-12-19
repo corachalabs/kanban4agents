@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from . import board
+from . import board, staleness
 from .profiles import PROFILES
 
 
@@ -40,8 +40,12 @@ def parser():
     init.add_argument("--profile", choices=PROFILES, default="minimal")
     init.add_argument("--provider", choices=("local", "github", "gitlab"), default="local")
     init.add_argument("--repository", help="Owner/repo, or a GitLab project path")
+    init.add_argument("--staleness", choices=staleness.MODES, action=Once,
+                      help="Observe by default. Choose off for an alpha.3-compatible configuration")
     command("board", "List cards in priority order").add_argument("--all", action="store_true")
-    command("profiles", "List the default and each configured card type with its effective rules")
+    policies = command("profiles", "List the default and each configured card type with its effective rules")
+    policies.add_argument("--card", type=int, action=Once, metavar="ID",
+                          help="Inspect the effective staleness policy for an existing card")
     command("show", "Read one card and its history", card=True)
     command("next", "Suggest the highest-priority unowned card without blockers")
     command("issue", "Read one external issue by provider number", card=True)
