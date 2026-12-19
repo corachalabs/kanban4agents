@@ -38,10 +38,10 @@ jobs:
       - name: Check Python formatting with Black
         if: matrix.python == '3.11'
         run: uv run --locked black --check --diff .
-      - name: Run unit tests
-        run: uv run --locked python -m unittest discover -s tests -v
+      - name: Run the unit suite with pytest
+        run: uv run --locked python -m pytest -q
       - name: Check the opt-in hook in disposable repositories
-        run: uv run --locked python tests/check_hooks.py
+        run: uv run --locked python -m pytest -q tests/check_hooks.py
       - name: Compare the installed wheel and the standalone skill
         run: |
           uv build

@@ -148,10 +148,25 @@ Run the **uv** commands from the repository root. The optional **mise** tasks ru
 | Prepare the environment | `uv sync --locked` | `mise run setup` |
 | Format Python files | `uv run --locked black .` | `mise run format` |
 | Check formatting | `uv run --locked black --check --diff .` | `mise run lint` |
-| Run unit tests | `uv run --locked python -m unittest discover -s tests -v` | `mise run test` |
-| Run all local checks | Run lint and unit tests, then `uv run --locked python tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
+| Run unit tests | `uv run --locked python -m pytest -q` | `mise run test` |
+| Run all local checks | Run lint and unit tests, then `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
 
 Only `format` rewrites source files. Black uses 88 columns and targets Python 3.11. GitHub Actions checks formatting and exercises the hook in temporary repositories, including on changes to `lefthook.yml` or `mise.toml` alone.
+
+### Run and write tests
+
+Pytest runs the existing `unittest` cases and new pytest functions. Write new unit tests in `tests/*_test.py`. Use fixtures for shared setup and [parameterize cases](tests/staleness_duration_test.py) that should run independently. Migrate existing cases as their behavior changes.
+
+For a focused run, select a case by name or rerun failures recorded in this worktree's pytest cache.
+
+```sh
+uv run --locked python -m pytest -q -k two_day_idle_threshold
+uv run --locked python -m pytest -q --lf
+```
+
+For a failing `unittest` subtest, use `-k` with the parent method name. If the cache has no recorded failures, `--lf` runs the full suite.
+
+Run the full suite before submitting a change. With Python alone, `python3 -m unittest discover -s tests -v` runs only the legacy `test_*.py` cases. The `check_*.py` scripts run separately because they need Git, uv or an installed CLI. The worktree check can start with an empty package cache, and the installation checks run without pytest.
 
 ### Work in parallel branches
 
@@ -176,11 +191,5 @@ Lefthook checks temporary copies of the staged `.py` and `.pyi` files. It leaves
 ### Installation checks
 
 To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. To test a public commit from this repository, use `uv run --locked python tests/check_install.py --git COMMIT`. The latter runs `uvx`, then installs and removes the tool in a temporary directory and checks that the board survives.
-
-You can also run the unit tests with Python alone.
-
-```sh
-python3 -m unittest discover -s tests -v
-```
 
 Tests include simultaneous claims, idempotent retries, dependency cycles, handoffs, independent review, inherited profiles, mixed workflows, legacy boards and installing the skill into an unrelated directory. Provider tests use offline fixtures.
