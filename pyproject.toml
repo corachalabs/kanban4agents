@@ -25,6 +25,7 @@ dev = [
     "lefthook==2.3.3",
     "pytest==9.2.0",
 ]
+properties = ["hypothesis==6.177.1"]
 
 [tool.pytest.ini_options]
 minversion = "9.0"
