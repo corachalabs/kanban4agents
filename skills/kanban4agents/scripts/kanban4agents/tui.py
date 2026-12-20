@@ -109,8 +109,9 @@ def lanes(result, selected):
         options = []
         index = 0
         for card in cards:
-            text = Text(f"#{card['id']}  {literal(card['priority'])}", style="bold")
-            text.append("\n" + literal(card["title"]), style="none")
+            text = Text()
+            text.append(f"#{card['id']}  {literal(card['priority'])}", style="bold")
+            text.append("\n" + literal(card["title"]))
             text.append("\n" + literal(card["owner"] or "Unassigned"), style="italic")
             if blocked := impediments(card):
                 text.append("\n" + literal(blocked), style="bold")
@@ -129,8 +130,11 @@ class Viewer(App):
     #title { color: $accent; text-style: bold; }
     #keys { color: $text-muted; height: auto; max-height: 2; }
     #body, CardTable, Kanban { height: 1fr; }
-    OptionList { height: 1fr; width: 1fr; border: round $panel; }
-    OptionList:focus { border: round $accent; }
+    OptionList {
+        height: 1fr; width: 1fr; border: round $border;
+        border-title-color: $text;
+    }
+    OptionList:focus { border: round $accent; border-title-style: bold; }
     OptionList > .option-list--option { padding: 0 1 1 1; }
     #detail { padding: 0 2; }
     #empty { margin: 1 2; }
