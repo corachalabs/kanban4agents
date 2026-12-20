@@ -8,10 +8,63 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
 class InstallationCheck(unittest.TestCase):
+    def check_viewer(self, command, project, env):
+        import select
+        import termios
+
+        args = [*command, "view"]
+        plain = subprocess.check_output(args, cwd=project, env=env, timeout=10)
+        self.assertIn(b"Sort", plain)
+        self.assertNotIn(b"\x1b", plain)
+
+        # A real terminal exercises the installed entry point and terminal cleanup.
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        termios.tcsetwinsize(slave, (32, 120))
+        original = termios.tcgetattr(slave)
+        interactive = self.options.viewer == "tui"
+        output = bytearray()
+        sent_quit = False
+        with subprocess.Popen(
+            args,
+            cwd=project,
+            env=dict(env, TERM="xterm-256color"),
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+        ) as process:
+            deadline = time.monotonic() + 15
+            try:
+                while time.monotonic() < deadline:
+                    if select.select([master], [], [], 0.1)[0]:
+                        output.extend(os.read(master, 65536))
+                        if interactive and not sent_quit and b"Sort" in output:
+                            # Exercise both the quit action and keyboard interruption.
+                            os.write(master, b"q" if len(command) == 1 else b"\x03")
+                            sent_quit = True
+                    elif process.poll() is not None:
+                        break
+                else:
+                    self.fail(f"Viewer timed out: {output[-1000:]!r}")
+            finally:
+                if process.poll() is None:
+                    process.kill()
+
+        self.assertEqual(termios.tcgetattr(slave), original)
+        if interactive:
+            self.assertTrue(sent_quit, output[-1000:])
+            self.assertEqual(process.returncode, 0, output[-1000:])
+        else:
+            self.assertNotEqual(process.returncode, 0)
+            self.assertIn(b"kanban4agents[tui]", output)
+            self.assertNotIn(b"Traceback", output)
+
     def install(self, base):
         source = (
             f"git+https://github.com/corachalabs/kanban4agents.git@{self.options.git}"
@@ -101,6 +154,12 @@ class InstallationCheck(unittest.TestCase):
         self.assertEqual(compare("show", "1")["card"], receipt["card"])
         self.assertEqual(compare("next")["card"], receipt["card"])
 
+        if self.options.viewer:
+            for command in (installed, script):
+                with self.subTest(command=command):
+                    self.check_viewer(command, project, env)
+                    self.assertEqual(compare("board"), board)
+
         if self.options.git:
             run("uv", "tool", "uninstall", "kanban4agents")
             self.assertFalse(executable.exists())
@@ -112,5 +171,6 @@ if __name__ == "__main__":
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("executable", type=Path, nargs="?")
     source.add_argument("--git", metavar="COMMIT")
+    parser.add_argument("--viewer", choices=("core", "tui"), help="Test a POSIX TTY")
     InstallationCheck.options = parser.parse_args()
     unittest.main(argv=[sys.argv[0]])

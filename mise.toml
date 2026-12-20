@@ -17,6 +17,7 @@ run = "uv run --locked python -m pytest -q"
 run = [
     { task = "lint" },
     { task = "test" },
+    "uv run --locked --isolated --extra tui python -m pytest -q tests/test_viewer_tui.py",
     "uv run --locked python -m pytest -q tests/check_hooks.py",
     "uv run --locked python tests/check_worktrees.py",
     "uv build",

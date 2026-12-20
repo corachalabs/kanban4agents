@@ -23,7 +23,7 @@ Every mutation returns a JSON preview with `applied: false` and a token. Inspect
 k4a init --name "Atlas" --profile minimal --apply "$TOKEN"
 ```
 
-Every mutation below is also shown in preview form. Apply each authorized step before previewing the next. Commands return JSON on stdout and report errors on stderr with nonzero status.
+Every mutation below is also shown in preview form. Apply each authorized step before previewing the next. Commands other than `view` return JSON on stdout. Errors go to stderr with nonzero status.
 
 ## Inspect and plan
 
@@ -40,6 +40,27 @@ k4a deliver 1 --actor ai:builder
 ```
 
 `board` lists open cards. `show` includes the request history, owner, next action, pending dependencies and missing evidence. The first configured priority ranks highest. Ties use ascending local ID. An omitted priority defaults to the lowest. The first stage is the intake stage and the last is the required stage for `deliver`. Forward movement is one stage at a time. Delivery removes the stage and makes the card immutable.
+
+## Terminal viewer
+
+Use the optional `tui` extra for interactive browsing. From a checkout that includes the viewer, run `uv run --locked --extra tui k4a --root "$PROJECT" view`. If you only have the standalone skill, install Textual in a Python 3.11+ virtual environment and use that environment's interpreter for the bundled script.
+
+```sh
+python3 -m pip install 'textual>=6'
+python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" view
+```
+
+In a project with an existing board, choose a starting view.
+
+| Command | Opens |
+| --- | --- |
+| `k4a view` | Open cards in priority order |
+| `k4a view 1` | Details for local card 1, including evidence and history |
+| `k4a view --all` | Open and delivered cards |
+
+Use **↑** and **↓** to select a card, **Enter** to inspect it and **Esc** to return. **Tab** switches between table and Kanban layouts. Use **←** and **→** to switch Kanban columns. Press **r** to refresh and **q** to quit. The viewer reads the local board without recording activity or invalidating previews.
+
+Redirect output for a plain text snapshot without Textual, for example `k4a view --all > board.txt`. For machine-readable JSON, use `k4a board` or `k4a show ID`.
 
 ## Staleness policy
 

@@ -6,7 +6,7 @@ A critical release can depend on a lower-priority fix. Kanban4Agents recommends 
 
 ## Get started
 
-The skill lets an agent manage a board from a conversation. You can also run the same Python commands yourself in a terminal or script. Both use Python 3.11 or newer and the standard library.
+The skill lets an agent manage a board from a conversation. You can also run the same Python commands yourself in a terminal or script. The skill and core CLI use Python 3.11 or newer and the standard library. The optional [terminal viewer](#browse-a-board-in-the-terminal) uses Textual.
 
 ### Install in Codex
 
@@ -62,7 +62,7 @@ From the project you want to manage, preview a board with `k4a init --name "Atla
 
 To upgrade, run `uv tool install --reinstall` with the Git URL above and replace the commit after `@` with the new revision. Run `uv tool uninstall kanban4agents` to remove the command. Your project configuration and board stay in the project directory.
 
-uv can [download a compatible Python interpreter](https://docs.astral.sh/uv/concepts/python-versions/#disabling-automatic-python-downloads) separately if needed. Add `--no-python-downloads` to use only an existing interpreter. The package uses the Python standard library and requires no mise setup.
+uv can [download a compatible Python interpreter](https://docs.astral.sh/uv/concepts/python-versions/#disabling-automatic-python-downloads) separately if needed. Add `--no-python-downloads` to use only an existing interpreter. The package requires no mise setup.
 
 ### Run the standalone script
 
@@ -89,13 +89,31 @@ python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
 python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" next
 ```
 
-Both entry points return the same JSON and share the same local board.
+Both entry points share the same local board and return the same JSON for `board` and `next`.
 
 If you use [uv](https://docs.astral.sh/uv/guides/scripts/), you can also run the script directly from the checkout. This example selects Python 3.12 and displays the available commands.
 
 ```sh
 uv run --no-project --python 3.12 skills/kanban4agents/scripts/kanban.py --help
 ```
+
+## Browse a board in the terminal
+
+The pinned installations above predate `k4a view`. From a checkout that includes the viewer, try a disposable board with the optional `tui` extra.
+
+```sh
+uv run --locked --extra tui python examples/viewer.py
+```
+
+Select card 2 and press **Enter** to see why publishing depends on card 1. Press **Esc** to return, **Tab** to switch between table and Kanban layouts, and **q** to quit. The demo uses the bundled script to create four synthetic cards in a temporary directory. Once the dependencies are installed, it runs offline.
+
+To install the CLI with the viewer, run `uv tool install '.[tui]'` from that checkout. To install from GitHub instead, set `REVISION` to a published commit containing the viewer.
+
+```sh
+uv tool install "kanban4agents[tui] @ git+https://github.com/corachalabs/kanban4agents.git@${REVISION}"
+```
+
+Run `k4a view` in your project or `k4a --root "$PROJECT" view --all` to include delivered cards. See the [viewer guide](skills/kanban4agents/references/commands.md#terminal-viewer) for standalone setup, keyboard controls and plain text output.
 
 ## Choose a workflow for each card type
 
@@ -141,7 +159,7 @@ See the [staleness policy](skills/kanban4agents/references/commands.md#staleness
 
 ## Develop and verify
 
-Run the **uv** commands from the repository root. The optional **mise** tasks run the same commands and select the uv version used in CI. Review `mise.toml` before trusting it. The CLI and standalone skill still use only the Python standard library.
+Run the **uv** commands from the repository root. The optional **mise** tasks run the same commands and select the uv version used in CI. Review `mise.toml` before trusting it.
 
 | Task | Direct commands | Optional shortcut |
 | --- | --- | --- |
@@ -149,7 +167,7 @@ Run the **uv** commands from the repository root. The optional **mise** tasks ru
 | Format Python files | `uv run --locked black .` | `mise run format` |
 | Check formatting | `uv run --locked black --check --diff .` | `mise run lint` |
 | Run unit tests | `uv run --locked python -m pytest -q` | `mise run test` |
-| Run standard checks | Run lint and unit tests, then `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
+| Run standard checks | Run lint and unit tests, then `uv run --locked --isolated --extra tui python -m pytest -q tests/test_viewer_tui.py`, `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
 | Run full local checks | Run the standard checks, then `uv run --locked --isolated --group properties python -m pytest -q properties` | `mise run check-full` |
 
 Only `format` rewrites source files. Black uses 88 columns and targets Python 3.11. GitHub Actions checks formatting and exercises the hook in temporary repositories, including on changes to `lefthook.yml` or `mise.toml` alone.

@@ -68,6 +68,10 @@ def parser():
     command("board", "List cards in priority order").add_argument(
         "--all", action="store_true"
     )
+    view = command("view", "Browse cards in the terminal or print a plain snapshot")
+    # Older argparse versions try to parse SUPPRESS as an integer here.
+    view.add_argument("id", type=int, nargs="?", default=None, help="Open a local card")
+    view.add_argument("--all", action="store_true", help="Include delivered cards")
     policies = command(
         "profiles",
         "List the default and each configured card type with its effective rules",
@@ -167,6 +171,10 @@ def main():
                 raise ValueError("Choose either --clear-dependencies or --depends-on")
             args["depends_on"] = []
         root = args.pop("root")
+        if args["op"] == "view":
+            from .viewer import view
+
+            return view(root, args.get("id"), args.get("all", False))
         token = args.pop("apply", None)
         result = board.run(root, args, token)
     except (ValueError, OSError, sqlite3.Error, OverflowError) as error:

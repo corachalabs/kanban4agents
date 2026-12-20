@@ -42,11 +42,19 @@ jobs:
         run: uv run --locked python -m pytest -q
       - name: Check the opt-in hook in disposable repositories
         run: uv run --locked python -m pytest -q tests/check_hooks.py
+      - name: Test viewer navigation and resizing with Textual
+        run: uv run --locked --isolated --extra tui python -m pytest -q tests/test_viewer_tui.py
       - name: Compare the installed wheel and the standalone skill
         run: |
           uv build
           uv tool install dist/*.whl
-          uv run --no-project --isolated python tests/check_install.py "$(uv tool dir --bin)/k4a"
+          uv run --no-project --isolated python tests/check_install.py "$(uv tool dir --bin)/k4a" --viewer core
+      - name: Verify the interactive viewer in a clean environment
+        run: |
+          venv="$RUNNER_TEMP/k4a-tui"
+          uv venv "$venv"
+          uv pip install --python "$venv/bin/python" "kanban4agents[tui] @ file://$(realpath dist/*.whl)"
+          "$venv/bin/python" tests/check_install.py "$venv/bin/k4a" --viewer tui
       - name: Verify the GitHub install, one-off usage and removal
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:

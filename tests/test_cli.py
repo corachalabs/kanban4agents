@@ -37,6 +37,68 @@ class CLITests(unittest.TestCase):
         self.assertTrue(confirmed["applied"])
         return confirmed
 
+    def snapshot(self, *args):
+        return subprocess.check_output(
+            [
+                sys.executable,
+                "-B",
+                "-S",
+                str(self.cli),
+                "--root",
+                self.project,
+                "view",
+                *args,
+            ],
+            text=True,
+            timeout=10,
+        )
+
+    def test_redirected_view_works_without_site_packages(self):
+        self.commit(
+            "init",
+            "--name",
+            "Atlas",
+            "--provider",
+            "github",
+            "--repository",
+            "owner/atlas",
+        )
+        self.assertIn("No matching cards", self.snapshot())
+        self.assertFalse((self.project / ".kanban4agents").exists())
+        self.assertIn("No card #1", self.call("view", "1", error=True)["error"])
+        actor = ("--actor", "ai:dev")
+        self.commit(
+            "create",
+            "[bold]Sort[/bold]",
+            "--issue",
+            "37",
+            "--accept",
+            "Ascending",
+            "--next",
+            "Test",
+            *actor,
+        )
+        self.commit("claim", "1", *actor)
+        self.commit("move", "1", "Ready", *actor)
+        self.commit("move", "1", "Doing", *actor)
+        self.commit("prove", "1", "A1", "Verified with test 9", *actor)
+        self.commit("deliver", "1", *actor)
+        self.assertNotIn("Sort", self.snapshot())
+        self.assertIn("[bold]Sort[/bold]", self.snapshot("--all"))
+        detail = self.snapshot("1")
+        for expected in [
+            "Local card\n  #1",
+            "Linked issue\n  #37",
+            "Delivered",
+            "A1  Ascending",
+            "Verified with test 9",
+            "Missing checks\n  None",
+            "History",
+            "ai:dev  deliver",
+        ]:
+            self.assertIn(expected, detail)
+        self.assertNotIn("\x1b", detail)
+
     def test_init_observes_by_default_with_a_preview_bound_opt_out(self):
         args = ("init", "--name", "Atlas")
         observed = self.call(*args)
