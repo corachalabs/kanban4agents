@@ -132,7 +132,7 @@ def read(db, cards, config, request):
     return {"project": config, "cards": items}
 
 
-def run(root, request, token=None):
+def run(root, request, token=None):  # ruff: ignore[C901, PLR0912, PLR0915] Existing complexity tracked in #62
     """Validate a preview again under the write lock, then commit exactly once."""
     root = root.resolve(strict=True)
     path = root / ".kanban4agents.toml"

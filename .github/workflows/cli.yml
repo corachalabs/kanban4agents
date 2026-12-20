@@ -8,6 +8,9 @@ on:
       - "uv.lock"
       - "lefthook.yml"
       - "mise.toml"
+      - ".jscpd.json"
+      - ".jscpd-baseline.json"
+      - ".gitignore"
       - "**/*.py"
       - "**/*.pyi"
       - "skills/kanban4agents/**"
@@ -35,15 +38,20 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Prepare linked worktrees from one uv cache
         run: uv run --no-project --isolated python tests/check_worktrees.py
-      - name: Check Python formatting with Black
+      - name: Check Python formatting and lint with Ruff
         if: matrix.python == '3.11'
-        run: uv run --locked black --check --diff .
+        run: |
+          uv run --locked ruff format --check --diff .
+          uv run --locked ruff check --no-fix .
+      - name: Check for new Python duplicates with jscpd
+        if: matrix.python == '3.11'
+        run: uv run --locked jscpd --baseline .jscpd-baseline.json --fail-on-new-clones --new-only .
       - name: Run the unit suite with pytest
         run: uv run --locked python -m pytest -q
       - name: Check the opt-in hook in disposable repositories
         run: uv run --locked python -m pytest -q tests/check_hooks.py
       - name: Test viewer navigation and resizing with Textual
-        run: uv run --locked --isolated --extra tui python -m pytest -q tests/test_viewer_tui.py
+        run: uv run --locked --isolated --extra tui python -m pytest -q tests/viewer_tui_test.py
       - name: Compare the installed wheel and the standalone skill
         run: |
           uv build

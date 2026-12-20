@@ -3,18 +3,40 @@
 import argparse
 import json
 import os
-from pathlib import Path
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from pathlib import Path
+
+VIEWER_TIMEOUT_SECONDS = 15
+
+
+def _read_terminal(
+    process: subprocess.Popen, master: int, quit_key: bytes | None
+) -> bytes:
+    """Wait for a complete card title before requesting an interactive exit."""
+    deadline = time.monotonic() + VIEWER_TIMEOUT_SECONDS
+    output = bytearray()
+    while time.monotonic() < deadline:
+        if select.select([master], [], [], 0.1)[0]:
+            output.extend(os.read(master, 65536))
+            if quit_key and b"Sort" in output:
+                os.write(master, quit_key)
+                quit_key = None
+        elif process.poll() is not None:
+            return bytes(output)
+    raise TimeoutError(f"Viewer timed out: {output[-1000:]!r}")
 
 
 class InstallationCheck(unittest.TestCase):
-    def check_viewer(self, command, project, env):
-        import select
+    def _check_viewer(
+        self, command: list[str | Path], project: Path, env: dict[str, str]
+    ) -> None:
+        # Only the optional POSIX terminal probe needs termios.
         import termios
 
         args = [*command, "view"]
@@ -28,9 +50,10 @@ class InstallationCheck(unittest.TestCase):
         self.addCleanup(os.close, slave)
         termios.tcsetwinsize(slave, (32, 120))
         original = termios.tcgetattr(slave)
-        interactive = self.options.viewer == "tui"
-        output = bytearray()
-        sent_quit = False
+        quit_key = None
+        if self.options.viewer == "tui":
+            # Exercise both the quit action and keyboard interruption.
+            quit_key = b"q" if len(command) == 1 else b"\x03"
         with subprocess.Popen(
             args,
             cwd=project,
@@ -39,26 +62,15 @@ class InstallationCheck(unittest.TestCase):
             stdout=slave,
             stderr=slave,
         ) as process:
-            deadline = time.monotonic() + 15
             try:
-                while time.monotonic() < deadline:
-                    if select.select([master], [], [], 0.1)[0]:
-                        output.extend(os.read(master, 65536))
-                        if interactive and not sent_quit and b"Sort" in output:
-                            # Exercise both the quit action and keyboard interruption.
-                            os.write(master, b"q" if len(command) == 1 else b"\x03")
-                            sent_quit = True
-                    elif process.poll() is not None:
-                        break
-                else:
-                    self.fail(f"Viewer timed out: {output[-1000:]!r}")
+                output = _read_terminal(process, master, quit_key)
             finally:
                 if process.poll() is None:
                     process.kill()
 
         self.assertEqual(termios.tcgetattr(slave), original)
-        if interactive:
-            self.assertTrue(sent_quit, output[-1000:])
+        if quit_key:
+            self.assertIn(b"Sort", output, output[-1000:])
             self.assertEqual(process.returncode, 0, output[-1000:])
         else:
             self.assertNotEqual(process.returncode, 0)
@@ -157,7 +169,7 @@ class InstallationCheck(unittest.TestCase):
         if self.options.viewer:
             for command in (installed, script):
                 with self.subTest(command=command):
-                    self.check_viewer(command, project, env)
+                    self._check_viewer(command, project, env)
                     self.assertEqual(compare("board"), board)
 
         if self.options.git:

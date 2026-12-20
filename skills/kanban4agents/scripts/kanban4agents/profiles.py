@@ -62,7 +62,7 @@ def _labels(key, values):
     return values.copy()
 
 
-def _resolve(data, project_profile):
+def _resolve(data, project_profile):  # ruff: ignore[C901, PLR0912] Existing complexity tracked in #62
     """Resolve single inheritance once, including definitions declared after their children."""
     definitions = data.get("profiles", {})
     routing = data.get("routing", {})
@@ -160,7 +160,7 @@ def named_policy(config, name, kind=None):
     }
 
 
-def _classification(data, config, resolved):
+def _classification(data, config, resolved):  # ruff: ignore[C901, PLR0912] Existing complexity tracked in #62
     """Validate opt-in classification and combine descriptive types with existing routes."""
     settings = data.get("classification")
     if not isinstance(settings, dict) or settings.keys() - {
@@ -236,7 +236,7 @@ def _classification(data, config, resolved):
     config["types"] = types
 
 
-def _normalize(data):
+def _normalize(data):  # ruff: ignore[C901, PLR0912] Existing complexity tracked in #62
     if (
         data.keys()
         - _KEYS.keys()

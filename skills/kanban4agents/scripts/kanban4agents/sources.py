@@ -33,7 +33,7 @@ def _text(value: object) -> str:
     return value
 
 
-def read_issue(provider: str, repository: str, number: int) -> dict:
+def read_issue(provider: str, repository: str, number: int) -> dict:  # ruff: ignore[C901, PLR0912] Existing complexity tracked in #62
     """Return display metadata only. A closed issue is not proof of delivery."""
     validate_repository(provider, repository)
     if type(number) is not int or number < 1:

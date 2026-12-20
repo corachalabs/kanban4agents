@@ -207,13 +207,16 @@ class BoardTests(unittest.TestCase):
     def test_routes_can_change_without_rewriting_existing_cards(self):
         self.init()
         original = self.cfg.read_text()
-        self.cfg.write_text(original + """
+        self.cfg.write_text(
+            original
+            + """
 [profiles.published]
 extends = "software"
 stages = ["Draft", "Publish"]
 [routing]
 article = "published"
-""")
+"""
+        )
         old = self.create(type="article")
         self.cfg.write_text(original + '\n[routing]\narticle = "minimal"\n')
         new = self.create("Second article", type="article")

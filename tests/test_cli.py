@@ -1,12 +1,12 @@
 """End-to-end tests from a clean directory, with no tool-specific environment."""
 
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 
 class CLITests(unittest.TestCase):
@@ -37,7 +37,7 @@ class CLITests(unittest.TestCase):
         self.assertTrue(confirmed["applied"])
         return confirmed
 
-    def snapshot(self, *args):
+    def _snapshot(self, *args: str) -> str:
         return subprocess.check_output(
             [
                 sys.executable,
@@ -63,7 +63,7 @@ class CLITests(unittest.TestCase):
             "--repository",
             "owner/atlas",
         )
-        self.assertIn("No matching cards", self.snapshot())
+        self.assertIn("No matching cards", self._snapshot())
         self.assertFalse((self.project / ".kanban4agents").exists())
         self.assertIn("No card #1", self.call("view", "1", error=True)["error"])
         actor = ("--actor", "ai:dev")
@@ -78,14 +78,15 @@ class CLITests(unittest.TestCase):
             "Test",
             *actor,
         )
+        self.assertIn("Unassigned", self._snapshot())
         self.commit("claim", "1", *actor)
         self.commit("move", "1", "Ready", *actor)
         self.commit("move", "1", "Doing", *actor)
         self.commit("prove", "1", "A1", "Verified with test 9", *actor)
         self.commit("deliver", "1", *actor)
-        self.assertNotIn("Sort", self.snapshot())
-        self.assertIn("[bold]Sort[/bold]", self.snapshot("--all"))
-        detail = self.snapshot("1")
+        self.assertNotIn("Sort", self._snapshot())
+        self.assertIn("[bold]Sort[/bold]", self._snapshot("--all"))
+        detail = self._snapshot("1")
         for expected in [
             "Local card\n  #1",
             "Linked issue\n  #37",

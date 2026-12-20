@@ -1,4 +1,4 @@
 pre-commit:
   jobs:
-    - name: Check staged Python with Black
+    - name: Check staged Python with Ruff and detect new clones with jscpd
       run: uv run --locked python tools/check_staged.py

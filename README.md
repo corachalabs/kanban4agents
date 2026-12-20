@@ -159,18 +159,60 @@ See the [staleness policy](skills/kanban4agents/references/commands.md#staleness
 
 ## Develop and verify
 
+Follow the [Coracha Labs Python decision](https://github.com/corachalabs/corachalabs.github.io/blob/ec8af226d10cdfd029afb742da38478cad94f54d/docs/decisions/python-style.md)
+and the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html).
+Search for existing behavior before adding another implementation. Prefer a
+private module helper unless a closure needs to remember a local value and
+does so more clearly than passing an argument. Keep optional imports at
+the feature boundary so the standalone CLI works with the standard library.
+
 Run the **uv** commands from the repository root. The optional **mise** tasks run the same commands and select the uv version used in CI. Review `mise.toml` before trusting it.
 
 | Task | Direct commands | Optional shortcut |
 | --- | --- | --- |
 | Prepare the environment | `uv sync --locked` | `mise run setup` |
-| Format Python files | `uv run --locked black .` | `mise run format` |
-| Check formatting | `uv run --locked black --check --diff .` | `mise run lint` |
+| Format Python files | `uv run --locked ruff format .` | `mise run format` |
+| Check formatting, lint and new duplicates | Run the three [Python checks](#python-checks) below | `mise run lint` |
+| Review semantic matches on this machine | See [local semantic review](#local-semantic-review) | `mise run semantic` |
 | Run unit tests | `uv run --locked python -m pytest -q` | `mise run test` |
-| Run standard checks | Run lint and unit tests, then `uv run --locked --isolated --extra tui python -m pytest -q tests/test_viewer_tui.py`, `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
+| Run standard checks | Run lint and unit tests, then `uv run --locked --isolated --extra tui python -m pytest -q tests/viewer_tui_test.py`, `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
 | Run full local checks | Run the standard checks, then `uv run --locked --isolated --group properties python -m pytest -q properties` | `mise run check-full` |
 
-Only `format` rewrites source files. Black uses 88 columns and targets Python 3.11. GitHub Actions checks formatting and exercises the hook in temporary repositories, including on changes to `lefthook.yml` or `mise.toml` alone.
+### Python checks
+
+Only `format` rewrites source files. Ruff targets Python 3.11 and 88 columns.
+GitHub Actions runs the same checks across the full checkout and exercises
+the hook in temporary repositories, including changes to the task and hook settings.
+
+```sh
+uv run --locked ruff format --check --diff .
+uv run --locked ruff check --no-fix .
+uv run --locked jscpd --baseline .jscpd-baseline.json --fail-on-new-clones --new-only .
+```
+
+jscpd compares Python files, including examples, tests and stubs, starting at
+45 tokens and five lines. Resolve new copies before merging. [Issue #62](https://github.com/corachalabs/kanban4agents/issues/62)
+tracks the five matches from `ed981a6` and the eight existing functions
+with narrow Ruff complexity exceptions. To inspect all matches, run
+`uv run --locked jscpd .`. After removing a copy, run
+`uv run --locked jscpd --baseline .jscpd-baseline.json --update-baseline .`
+and review the diff. Keep only the remaining historical fingerprints.
+
+### Local semantic review
+
+Use this optional search when functions might perform the same job with
+different code. Download the default CodeRankEmbed model once (548 MB),
+then run the second command on demand.
+
+```sh
+uv run --locked jscpd --semantic-download
+uv run --locked jscpd --semantic --semantic-provider local --semantic-scope same --kind semantic .
+```
+
+The model runs on the local CPU and caches embeddings. Keep API keys and
+remote endpoints out of this workflow. Inspect each candidate before
+sharing code. Similarity does not establish equivalent behavior.
+Setup, hooks, `check`, `check-full` and GitHub Actions skip both steps.
 
 ### Run and write tests
 
@@ -201,7 +243,7 @@ Run `uv sync --locked` in each Git worktree. Keep a separate `.venv` in each one
 
 With the same Python version and all locked packages cached, try `uv sync --locked --offline` in a fresh worktree. If a package is missing, rerun `uv sync --locked` with network access.
 
-Run `uv run --locked python tests/check_worktrees.py` to verify this behavior. The test prepares two temporary Git worktrees. Only the first setup may fetch packages. After the second setup runs offline, the test checks both editable installs, Black, Lefthook and the shared Git hook.
+Run `uv run --locked python tests/check_worktrees.py` to verify this behavior. The test prepares two temporary Git worktrees. Only the first setup may fetch packages. After the second setup runs offline, the test checks both editable installs, Ruff, jscpd, Lefthook and the shared Git hook.
 
 ### Optional pre-commit check
 
@@ -213,7 +255,13 @@ uv run --locked python tools/hooks.py install
 
 Git shares the hook across linked worktrees. It skips branches without the staged-file helper. The installer refuses to replace an existing hook or change a custom `core.hooksPath`. To remove the project's hook, run `uv run --locked python tools/hooks.py uninstall` from a checkout containing the same installer.
 
-Lefthook checks temporary copies of the staged `.py` and `.pyi` files. It leaves the index and your working files untouched. If Black rejects a change, format the affected file with `uv run --locked black -- path/to/file.py`, review the diff and stage the intended changes again. Use `git add -p` to keep unrelated edits out of the commit.
+Lefthook checks staged `.py` and `.pyi` files with Ruff. It runs conventional
+jscpd over a temporary copy of the full Python index, including unchanged
+files and staged scan settings. This catches a new copy of an existing
+helper even when the original has unstaged edits. The hook leaves your
+index and working files untouched. For formatting failures run
+`uv run --locked ruff format -- path/to/file.py`, review the diff and use
+`git add -p` to stage only the intended changes.
 
 ### Installation checks
 

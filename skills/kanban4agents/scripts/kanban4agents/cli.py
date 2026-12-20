@@ -2,11 +2,11 @@
 
 import argparse
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from pathlib import Path
 
-from . import board, staleness
+from . import board, staleness, viewer
 from .profiles import PROFILES
 
 
@@ -19,7 +19,7 @@ class Once(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
-def parser():
+def parser():  # ruff: ignore[PLR0915] Existing complexity tracked in #62
     cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     cli.add_argument(
         "--root", type=Path, default=Path.cwd(), help="Project directory (default: cwd)"
@@ -172,9 +172,7 @@ def main():
             args["depends_on"] = []
         root = args.pop("root")
         if args["op"] == "view":
-            from .viewer import view
-
-            return view(root, args.get("id"), args.get("all", False))
+            return viewer.view(root, args.get("id"), include_all=args.get("all", False))
         token = args.pop("apply", None)
         result = board.run(root, args, token)
     except (ValueError, OSError, sqlite3.Error, OverflowError) as error:
