@@ -14,7 +14,7 @@ sys.path.insert(
 )
 from kanban4agents import board
 
-LEGACY = '[project]\nname = "Atlas"\n'
+LEGACY = '[project]\nname = "Atlas"\n[board]\nbackend = "sqlite"\n'
 SETTINGS = {
     "name": "Atlas",
     "profile": "minimal",
@@ -68,7 +68,7 @@ class StalenessCompatibilityTests(unittest.TestCase):
             evidence={},
         )
         self.card = dict(self.snapshot, waiting_for=[], missing=["A1"])
-        token = legacy_digest(str(self.root), SETTINGS, None, request, self.snapshot)
+        token = board.run(self.root, request)["token"]
         board.run(self.root, request, token)
         self.original = self.events()
         self.pin = legacy_digest("card-policies-v1", SETTINGS)
@@ -79,17 +79,23 @@ class StalenessCompatibilityTests(unittest.TestCase):
             db.row_factory = sqlite3.Row
             return db.execute("SELECT * FROM events ORDER BY seq").fetchall()
 
-    def test_omitted_policy_preserves_board_json_and_pending_claim(self):
+    def test_explicit_board_keeps_history_and_requires_fresh_claim(self):
         self.assertEqual(
             board.run(self.root, {"op": "board"}),
-            {"project": SETTINGS, "cards": [self.card]},
+            {
+                "project": dict(SETTINGS, board={"backend": "sqlite"}),
+                "cards": [self.card],
+            },
         )
         snapshot = dict(self.snapshot, owner="ai:alex", owners=["ai:alex"])
         pending = legacy_digest(
             str(self.root), SETTINGS, self.original[0]["token"], CLAIM, snapshot
         )
-        self.assertEqual(board.run(self.root, CLAIM)["token"], pending)
-        self.assertTrue(board.run(self.root, CLAIM, pending)["applied"])
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            board.run(self.root, CLAIM, pending)
+        self.assertEqual(self.events(), self.original)
+        fresh = board.run(self.root, CLAIM)["token"]
+        self.assertTrue(board.run(self.root, CLAIM, fresh)["applied"])
 
     def test_observation_can_be_enabled_and_disabled_without_migrating_events(self):
         before = self.db.read_bytes()
@@ -116,7 +122,7 @@ class StalenessCompatibilityTests(unittest.TestCase):
 
     def test_observation_does_not_allow_a_different_project(self):
         self.config.write_text(
-            '[project]\nname = "Other"\n[staleness]\nmode = "observe"\n',
+            LEGACY.replace("Atlas", "Other") + '[staleness]\nmode = "observe"\n',
             encoding="utf-8",
         )
         with self.assertRaisesRegex(ValueError, "Configuration differs"):

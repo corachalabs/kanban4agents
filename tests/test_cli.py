@@ -56,7 +56,7 @@ class CLITests(unittest.TestCase):
     def test_init_and_board_do_not_import_viewer(self):
         viewer = self.cli.parent / "kanban4agents" / "viewer.py"
         viewer.write_text('raise AssertionError("Unexpected viewer import")\n')
-        self.commit("init", "--name", "Atlas")
+        self.commit("init", "--name", "Atlas", "--backend", "sqlite")
         self.assertEqual(self.call("board")["cards"], [])
 
     def test_redirected_view_works_without_site_packages(self):
@@ -64,6 +64,8 @@ class CLITests(unittest.TestCase):
             "init",
             "--name",
             "Atlas",
+            "--backend",
+            "sqlite",
             "--provider",
             "github",
             "--repository",
@@ -107,7 +109,7 @@ class CLITests(unittest.TestCase):
         self.assertNotIn("\x1b", detail)
 
     def test_init_observes_by_default_with_a_preview_bound_opt_out(self):
-        args = ("init", "--name", "Atlas")
+        args = ("init", "--name", "Atlas", "--backend", "sqlite")
         observed = self.call(*args)
         self.assertIn('mode = "observe"', observed["config"])
         disabled = self.call(*args, "--staleness", "off")
@@ -119,7 +121,7 @@ class CLITests(unittest.TestCase):
         self.assertNotIn("staleness", self.call("board")["project"])
 
     def test_inspect_live_thresholds_without_changing_the_card_or_event_log(self):
-        self.commit("init", "--name", "Atlas")
+        self.commit("init", "--name", "Atlas", "--backend", "sqlite")
         path = self.project / ".kanban4agents.toml"
         path.write_text(path.read_text() + '\n[staleness.actors.ai]\nidle_after="5m"\n')
         self.commit(
@@ -160,7 +162,7 @@ class CLITests(unittest.TestCase):
         self.assertIn("Unsupported", self.call("board", error=True)["error"])
 
     def test_isolated_installation_and_delivery(self):
-        self.commit("init", "--name", "Atlas")
+        self.commit("init", "--name", "Atlas", "--backend", "sqlite")
         args = ["--actor", "bot:planner"]
         self.commit(
             "create", "Sort", "--accept", "Ascending", "--next", "Add tests", *args
@@ -191,7 +193,7 @@ class CLITests(unittest.TestCase):
 
     def test_malformed_input_and_unknown_issue_in_local_mode(self):
         self.assertIn("error", self.call("board", error=True))
-        self.commit("init", "--name", "Studio")
+        self.commit("init", "--name", "Studio", "--backend", "sqlite")
         self.assertIn("error", self.call("issue", "5", error=True))
         self.assertIn(
             "error",

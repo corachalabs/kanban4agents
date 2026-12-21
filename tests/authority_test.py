@@ -9,7 +9,9 @@ import pytest
 
 from kanban4agents import authority, board, cli, profiles
 
-LOCAL = '[project]\nname = "Atlas"\n'
+PROJECT = '[project]\nname = "Atlas"\n'
+SQLITE = '[board]\nbackend = "sqlite"\n'
+LOCAL = PROJECT + SQLITE
 GITHUB = '[board]\nbackend = "github"\nrepository = "Team/Atlas"\nboard_id = "PVT_A"\n'
 GITLAB = '[board]\nbackend = "gitlab"\nrepository = "team/apps/atlas"\nboard_id = 7\n'
 OPERATIONS = {"read", "write", "assignment", "dependency", "history", "concurrency"}
@@ -67,9 +69,9 @@ def test_same_local_number_has_separate_identity_and_permissions(tmp_path):
 
 
 def test_github_issue_is_independent_of_project_membership(tmp_path):
-    first = authority.identity(tmp_path, profiles.parse(LOCAL + GITHUB))
+    first = authority.identity(tmp_path, profiles.parse(PROJECT + GITHUB))
     second = authority.identity(
-        tmp_path, profiles.parse(LOCAL + GITHUB.replace("PVT_A", "PVT_B"))
+        tmp_path, profiles.parse(PROJECT + GITHUB.replace("PVT_A", "PVT_B"))
     )
     a = authority.card_reference(first, 1, item_id="PVTI_one")
     b = authority.card_reference(second, 1, item_id="PVTI_two")
@@ -87,7 +89,7 @@ def test_github_issue_is_independent_of_project_membership(tmp_path):
 
 
 def test_gitlab_identity_is_scoped_to_project_and_board(tmp_path):
-    config = profiles.parse(LOCAL + GITLAB)
+    config = profiles.parse(PROJECT + GITLAB)
     identity = authority.identity(tmp_path, config)
     ref = authority.card_reference(identity, 1)
     assert ref["board"]["board_id"] == 7
@@ -106,7 +108,7 @@ def test_gitlab_identity_is_scoped_to_project_and_board(tmp_path):
 def test_remote_capabilities_cli_does_not_infer_access(
     tmp_path, monkeypatch, capsys, section, backend
 ):
-    (tmp_path / ".kanban4agents.toml").write_text(LOCAL + section)
+    (tmp_path / ".kanban4agents.toml").write_text(PROJECT + section)
     monkeypatch.setattr(sys, "argv", ["k4a", "--root", str(tmp_path), "capabilities"])
     with patch(
         "subprocess.run", side_effect=AssertionError("Unexpected provider call")
@@ -119,16 +121,16 @@ def test_remote_capabilities_cli_does_not_infer_access(
     assert not (tmp_path / ".kanban4agents").exists()
 
 
-@pytest.mark.parametrize("section", ["", GITHUB, GITLAB])
+@pytest.mark.parametrize("section", [SQLITE, GITHUB, GITLAB])
 def test_session_and_issue_access_do_not_select_or_authorize_a_board(
     tmp_path, monkeypatch, section
 ):
     path = tmp_path / ".kanban4agents.toml"
-    path.write_text(LOCAL + section)
+    path.write_text(PROJECT + section)
     initial = _inspect(tmp_path)
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "sessions"))
     path.write_text(
-        LOCAL + 'provider = "github"\nrepository = "team/atlas"\n' + section
+        PROJECT + 'provider = "github"\nrepository = "team/atlas"\n' + section
     )
     assert _inspect(tmp_path) == initial
     assert board.run(tmp_path, {"op": "profiles"})["default"]["profile"] == "minimal"

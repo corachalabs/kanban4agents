@@ -2,6 +2,9 @@
 name = "Search quality"
 profile = "production"
 
+[board]
+backend = "sqlite"
+
 [profiles.hotfix]
 extends = "production"
 stages = ["Backlog", "Doing", "Testing", "Release"]

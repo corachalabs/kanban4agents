@@ -14,6 +14,8 @@ CONFIG = """
 [project]
 name = "Studio"
 profile = "software"
+[board]
+backend = "sqlite"
 [classification]
 mode = "automatic"
 fallback = "production"
@@ -92,7 +94,9 @@ class ClassificationTests(unittest.TestCase):
 
     def test_fallback_enforces_delivery_after_reconfiguration(self):
         original = self.apply(self.create(ambiguous=True, reason="Unclear scope"))
-        self.path.write_text('project.name="Studio"\nproject.profile="software"')
+        self.path.write_text(
+            'project.name="Studio"\nproject.profile="software"\nboard.backend="sqlite"'
+        )
         actor = {"actor": "ai:dev", "id": 1}
         self.apply(dict(op="claim", **actor))
         for stage in original["stages"][1:]:
@@ -240,7 +244,9 @@ check = "strict"
                 self.preview(**fields)
         with self.assertRaises(ValueError):
             self.apply(self.create(), confirmed_by="human:pat")
-        self.path.write_text('project.name="Studio"\nrouting.docs="minimal"')
+        self.path.write_text(
+            'project.name="Studio"\nboard.backend="sqlite"\nrouting.docs="minimal"'
+        )
         with self.assertRaises(ValueError):
             self.preview(suggest="docs", reason="Should fail")
         self.assertNotIn("classification", self.preview(type="docs")["card"])

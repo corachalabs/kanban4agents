@@ -8,15 +8,19 @@ sys.path.insert(
 
 from kanban4agents.profiles import PROFILES, card_policy, parse, render
 
+BOARD = 'board.backend = "sqlite"\n'
+SQLITE = {"backend": "sqlite"}
+PROJECT = BOARD + 'project.name = "Atlas"\n'
+
 
 class ProfileTests(unittest.TestCase):
     def test_minimal_defaults_are_independent(self):
-        source = '[project]\nname = "Atlas"'
-        config = parse(source)
+        config = parse(PROJECT)
         self.assertEqual(
             config,
             {
                 "name": "Atlas",
+                "board": {"backend": "sqlite"},
                 "profile": "minimal",
                 "provider": "local",
                 "repository": "",
@@ -27,8 +31,8 @@ class ProfileTests(unittest.TestCase):
         )
         config["stages"].pop()
         config["required"].append("tests")
-        self.assertEqual(parse(source)["stages"][-1], "Doing")
-        self.assertEqual(parse(source)["required"], [])
+        self.assertEqual(parse(PROJECT)["stages"][-1], "Doing")
+        self.assertEqual(parse(PROJECT)["required"], [])
 
     def test_round_trip_profiles_and_quoted_project_names(self):
         name = 'R&D "Ångström" 🛰'
@@ -37,20 +41,27 @@ class ProfileTests(unittest.TestCase):
         )
         for key in PROFILES:
             with self.subTest(key=key):
-                source = render(name, key)
+                source = render({"name": name, "profile": key}, SQLITE)
                 self.assertNotIn("repository", source)
                 config = parse(source)
                 self.assertEqual(config["name"], name)
+                self.assertEqual(config["board"], {"backend": "sqlite"})
                 self.assertEqual(config["profile"], key)
                 self.assertEqual(config["stages"], PROFILES[key]["stages"])
                 self.assertEqual(config["required"], PROFILES[key]["required"])
         self.assertEqual(
-            parse(render(name, "software"))["required"], ["tests", "review"]
+            parse(render({"name": name, "profile": "software"}, SQLITE))["required"],
+            ["tests", "review"],
         )
-        self.assertIn("cleanup", parse(render(name, "production"))["required"])
+        self.assertIn(
+            "cleanup",
+            parse(render({"name": name, "profile": "production"}, SQLITE))["required"],
+        )
 
     def test_custom_labels_and_order(self):
         config = parse("""
+            [board]
+            backend = "sqlite"
             [project]
             name = "Atelier"
             profile = "custom"
@@ -66,13 +77,15 @@ class ProfileTests(unittest.TestCase):
 
     def test_override_does_not_replace_other_defaults(self):
         config = parse(
-            'project.name="Atlas"\nproject.profile="software"\nworkflow.stages=["Draft"]'
+            PROJECT + 'project.profile="software"\nworkflow.stages=["Draft"]'
         )
         self.assertEqual(config["stages"], ["Draft"])
         self.assertEqual(config["required"], ["tests", "review"])
 
     def test_multi_level_inheritance_and_forward_references(self):
         config = parse("""
+            [board]
+            backend = "sqlite"
             [project]
             name = "Atelier"
             profile = "software"
@@ -110,6 +123,7 @@ class ProfileTests(unittest.TestCase):
 
     def test_named_base_and_explicit_empty_gates(self):
         config = parse("""
+            board.backend = "sqlite"
             project.name = "Atelier"
             project.profile = "editorial"
             profiles.editorial.stages = ["Draft", "Publish"]
@@ -124,6 +138,7 @@ class ProfileTests(unittest.TestCase):
 
     def test_custom_project_policy_can_be_extended(self):
         config = parse("""
+            board.backend = "sqlite"
             project.name = "Atelier"
             project.profile = "custom"
             workflow.stages = ["Draft"]
@@ -165,12 +180,23 @@ class ProfileTests(unittest.TestCase):
             'routing.fix = "minimal"\nrouting."Ｆix" = "production"',
         ]:
             with self.subTest(fragment=fragment), self.assertRaises(ValueError):
-                parse('project.name="Atlas"\n' + fragment)
+                parse(PROJECT + fragment)
 
     def test_provider_repositories(self):
         for provider, repo in [("github", "org/name"), ("gitlab", "org/sub/name")]:
             with self.subTest(provider=provider):
-                config = parse(render("Atlas", "open-source", provider, repo))
+                config = parse(
+                    render(
+                        dict(
+                            name="Atlas",
+                            profile="open-source",
+                            provider=provider,
+                            repository=repo,
+                        ),
+                        SQLITE,
+                    )
+                )
+                self.assertEqual(config["board"], {"backend": "sqlite"})
                 self.assertEqual(
                     (config["provider"], config["repository"]), (provider, repo)
                 )
@@ -181,7 +207,15 @@ class ProfileTests(unittest.TestCase):
                     "https://example.org/org/name",
                 ]:
                     with self.assertRaises(ValueError):
-                        render("Atlas", "software", provider, bad)
+                        render(
+                            dict(
+                                name="Atlas",
+                                profile="software",
+                                provider=provider,
+                                repository=bad,
+                            ),
+                            SQLITE,
+                        )
 
     def test_invalid_or_ambiguous_values(self):
         for fragment in [
@@ -213,9 +247,9 @@ class ProfileTests(unittest.TestCase):
             'workflow.stages=["A"]\nworkflow.stages=["B"]',
         ]:
             with self.subTest(fragment=fragment), self.assertRaises(ValueError):
-                parse('project.name="Atlas"\n' + fragment)
+                parse(PROJECT + fragment)
         for source in ["", "project.name=2", 'project.name=""', 'project.name="a\\nb"']:
             with self.subTest(source=source), self.assertRaises(ValueError):
-                parse(source)
+                parse(BOARD + source)
         with self.assertRaises(ValueError):
-            render("Injected\n[hooks]")
+            render({"name": "Injected\n[hooks]"}, SQLITE)

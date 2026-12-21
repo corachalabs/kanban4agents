@@ -19,6 +19,7 @@ def scripts(tmp_path: Path) -> Path:
 def project(tmp_path: Path) -> Path:
     (tmp_path / ".kanban4agents.toml").write_text(
         '[project]\nname = "Atlas"\nprovider = "github"\nrepository = "owner/atlas"\n'
+        '[board]\nbackend = "sqlite"\n'
     )
     return tmp_path
 

@@ -20,7 +20,15 @@ def digest(*values):
 
 
 def initialize(root, path, request, token):
-    contents = profiles.render(**request)
+    if "backend" not in request:
+        raise ValueError("Choose --backend sqlite, github or gitlab")
+    selection = {"backend": request.pop("backend")}
+    if "board_repository" in request:
+        selection["repository"] = request.pop("board_repository")
+    if "board_id" in request:
+        selection["board_id"] = request.pop("board_id")
+    staleness = request.pop("staleness", "observe")
+    contents = profiles.render(request, selection, staleness=staleness)
     plan = digest(str(root), "init", contents)
     result = {"config": contents, "path": str(path), "token": plan}
     if token and token != plan:
@@ -56,11 +64,12 @@ def board_pin(config):
 
 
 def project_settings(config):
-    # Live observation settings may change without changing the historical board pin.
+    # Storage selection and observation policy are separate from the pinned workflow.
     return {
         k: v
         for k, v in config.items()
-        if k not in ("profiles", "routing", "classification", "types", "staleness")
+        if k
+        not in ("board", "profiles", "routing", "classification", "types", "staleness")
     }
 
 
@@ -171,14 +180,14 @@ def run(root, request, token=None):
         return sources.read_issue(
             config["provider"], config["repository"], request["id"]
         )
-    if "board" not in config:
+    backend = config["board"]["backend"]
+    if backend == "sqlite":
         _check_local_path(database)
     if op == "capabilities":
         return authority.capabilities(authority.identity(root, config), database)
-    if "board" in config:
+    if backend != "sqlite":
         if op == "profiles" and "card" not in request:
             return classification.describe(config)
-        backend = config["board"]["backend"]
         raise ValueError(f"{backend} board operations are unsupported by this client")
 
     return _run_local(database, config, request, token)

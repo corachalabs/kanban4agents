@@ -292,8 +292,7 @@ def _normalize(data: dict) -> dict:
         **resolved[profile],
         "priorities": _labels("priorities", workflow.get("priorities", _PRIORITIES)),
     }
-    if "board" in data and (remote := authority.remote_settings(data["board"])):
-        config["board"] = remote
+    config["board"] = authority.settings(data.get("board"))
     if data.get("profiles"):
         config["profiles"] = {name: resolved[name] for name in data["profiles"]}
     if data.get("routing"):
@@ -316,25 +315,9 @@ def parse(text: str) -> dict:
     return _normalize(tomllib.loads(text))
 
 
-def render(
-    name: str,
-    profile: str = "minimal",
-    provider: str = "local",
-    repository: str = "",
-    *,
-    staleness: str = "observe",
-) -> str:
+def render(project: dict, board: dict, *, staleness: str = "observe") -> str:
     """Generate an editable configuration with explicit workflow and gate defaults."""
-    config = _normalize(
-        {
-            "project": {
-                "name": name,
-                "profile": profile,
-                "provider": provider,
-                "repository": repository,
-            }
-        }
-    )
+    config = _normalize({"project": project, "board": board})
     sections = []
     for section, keys in _KEYS.items():
         lines = [f"[{section}]"]
@@ -343,4 +326,8 @@ def render(
                 # Printable strings and lists of them share JSON and TOML syntax.
                 lines.append(f"{key} = {json.dumps(value, ensure_ascii=False)}")
         sections.append("\n".join(lines))
+    lines = ["[board]"]
+    for key, value in config["board"].items():
+        lines.append(f"{key} = {json.dumps(value, ensure_ascii=False)}")
+    sections.append("\n".join(lines))
     return "\n\n".join(sections) + "\n" + staleness_policy.render(staleness)

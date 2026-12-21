@@ -32,10 +32,15 @@ def _github_id(value: object, prefix: str) -> bool:
     )
 
 
-def remote_settings(table: object) -> BoardIdentity | None:
-    """Normalize explicit SQLite to the original config for board pins and previews."""
+def settings(table: object) -> dict:
+    """Require one explicit authority before any board or issue access."""
+    if table is None:
+        raise ValueError(
+            "Missing [board]. Restore the board settings. For an existing SQLite "
+            'board only, add [board] with backend = "sqlite".'
+        )
     if table == {"backend": "sqlite"}:
-        return None
+        return table.copy()
     if not isinstance(table, dict) or table.keys() != {
         "backend",
         "repository",
@@ -43,7 +48,7 @@ def remote_settings(table: object) -> BoardIdentity | None:
     }:
         raise ValueError(
             "Use [board] backend = 'sqlite' alone or specify a remote backend, "
-            "repository and board_id"
+            "repository and board_id (init requires --board-repository and --board-id)"
         )
     backend = table["backend"]
     if backend not in ("github", "gitlab"):
@@ -55,18 +60,14 @@ def remote_settings(table: object) -> BoardIdentity | None:
         raise ValueError("Expected a GitHub Project node ID for board.board_id")
     if backend == "gitlab" and not _positive_number(board_id):
         raise ValueError("Expected a positive GitLab board ID for board.board_id")
-    return BoardIdentity(
-        backend=backend,
-        host=_HOSTS[backend],
-        repository=repository.lower(),
-        board_id=board_id,
-    )
+    return {**table, "repository": repository.lower()}
 
 
 def identity(root: Path, config: dict) -> BoardIdentity:
     """Return a stable key within this host without exposing the local root."""
-    if "board" in config:
-        return config["board"].copy()
+    selection = config["board"]
+    if selection["backend"] != "sqlite":
+        return BoardIdentity(host=_HOSTS[selection["backend"]], **selection)
     return BoardIdentity(
         backend="sqlite",
         host="local",

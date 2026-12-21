@@ -56,20 +56,36 @@ def _add_card_change(commands, name, help_text) -> argparse.ArgumentParser:
     return cmd
 
 
+def _board_id(value: str) -> int | str:
+    return int(value) if value.isascii() and value.isdecimal() else value
+
+
 def _add_init_command(commands) -> None:
     init = _add_command(commands, "init", "Prepare a project configuration")
     _add_change_options(init, require_actor=False)
     init.add_argument("--name", required=True)
     init.add_argument("--profile", choices=PROFILES, default="minimal")
     init.add_argument(
+        "--backend", choices=("sqlite", "github", "gitlab"), required=True, action=Once
+    )
+    init.add_argument(
+        "--board-repository", action=Once, help="Repository for the remote board"
+    )
+    init.add_argument(
+        "--board-id",
+        action=Once,
+        type=_board_id,
+        help="GitHub Project node ID or GitLab board number",
+    )
+    init.add_argument(
         "--provider", choices=("local", "github", "gitlab"), default="local"
     )
-    init.add_argument("--repository", help="Owner/repo, or a GitLab project path")
+    init.add_argument("--repository", help="Repository for individual issue lookups")
     init.add_argument(
         "--staleness",
         choices=staleness.MODES,
         action=Once,
-        help="Observe by default. Choose off for an alpha.3-compatible configuration",
+        help="Observe by default. Choose off to omit the observation policy",
     )
 
 

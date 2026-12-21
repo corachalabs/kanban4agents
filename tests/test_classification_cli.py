@@ -33,6 +33,9 @@ class ClassificationCLITests(unittest.TestCase):
 name = "Atlas"
 profile = "software"
 
+[board]
+backend = "sqlite"
+
 [classification]
 mode = "{mode}"
 fallback = "production"

@@ -10,6 +10,7 @@ from kanban4agents.profiles import parse
 def test_two_day_idle_threshold(duration):
     config = parse(
         'project.name = "Atlas"\n'
+        'board.backend = "sqlite"\n'
         'staleness.mode = "observe"\n'
         f'staleness.idle_after = "{duration}"\n'
     )

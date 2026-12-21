@@ -25,6 +25,7 @@ def test_thresholds_follow_elapsed_time(
     stalled_seconds = idle_minutes * 60 + gap_seconds
     config = parse(
         'project.name = "Atlas"\n'
+        'board.backend = "sqlite"\n'
         'staleness.mode = "observe"\n'
         f'staleness.idle_after = "{idle_minutes}m"\n'
         f'staleness.stalled_after = "{stalled_seconds}s"\n'
