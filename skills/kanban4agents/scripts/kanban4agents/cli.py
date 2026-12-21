@@ -74,6 +74,9 @@ def _add_init_command(commands) -> None:
 
 
 def _add_read_commands(commands) -> None:
+    _add_command(
+        commands, "capabilities", "Inspect board identity and available operations"
+    )
     listing = _add_command(commands, "board", "List cards in priority order")
     listing.add_argument("--all", action="store_true")
     view = _add_command(

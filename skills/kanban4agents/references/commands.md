@@ -269,6 +269,77 @@ The fallback supplies the stages and must include every required gate from the p
 
 **History.** `show ID` returns the decision on the card and the original creation event, with actor, mode, source, proposed and final types, profile, reason, matches, fallback, override and approver. The event also includes the recording time. Keep reasons concise and safe to retain. Review the project ignore rules before committing any changes to a repository containing board data.
 
+## Board selection and capabilities
+
+Start with `k4a capabilities`. It returns the board identity, current principal,
+six operation statuses and a reason. The check is read-only and local to this
+invocation. It creates no database or cache and makes no network requests.
+
+Omit `[board]` to keep using SQLite. The following explicit form produces the
+same board data, settings pin and preview tokens.
+
+```toml
+[board]
+backend = "sqlite"
+```
+
+Clients through `v0.1.0-alpha.3` and the earlier CLI preview reject the new
+section. Upgrade all readers and writers before adding it. Leave it out for
+mixed versions using an existing local board. Never remove the section to
+work around an unsupported remote operation. Doing so selects SQLite.
+
+To select a remote board, add **one** of these tables to an existing project.
+The GitHub example uses the Project node ID returned by
+`gh project view NUMBER --owner OWNER --format json --jq .id`.
+
+```toml
+[board]
+backend = "github"
+repository = "team/atlas"
+board_id = "PVT_example"
+```
+
+For GitLab, use the numeric board ID within the project.
+
+```toml
+[board]
+backend = "gitlab"
+repository = "team/apps/atlas"
+board_id = 7
+```
+
+| Operation | SQLite | GitHub or GitLab in this preview |
+| --- | --- | --- |
+| `capabilities` and `profiles` without a card | Local inspection | Local inspection |
+| `board`, `show`, `next`, `view`, `profiles --card` | Read the local board | Unsupported |
+| Create, assign, plan, hand off or deliver | Preview and apply locally | Unsupported |
+| `issue NUMBER` | Explicit lookup using `project.provider` | Same independent lookup |
+
+The six statuses cover `read`, `history`, `write`, `assignment`, `dependency`
+and `concurrency`. For SQLite, `available` means the current process has the
+filesystem access needed for that operation. Cooperating writers use SQLite
+transactions. The check cannot guarantee a successful write, validate board
+contents or grant permission to act. A read-only directory can allow reads
+while preventing updates.
+
+- `denied` means access was refused.
+- `unavailable` means the storage location cannot be used safely.
+- `unknown` means inspection could not establish access.
+- `unsupported` means this client lacks the operation. For remote boards,
+  the principal is currently `null` and provider permissions remain unknown.
+
+Local card numbers belong to a board on this host. Its ID is derived from the
+resolved project root and changes if the directory moves. Keep it private.
+Remote issue numbers belong to the configured host and repository. For example,
+issue 1 can appear in two GitHub Projects with separate item IDs. The board
+reference carries the Project ID (`PVT_…`) and the membership can carry an
+item ID (`PVTI_…`). GitLab scopes issue numbers to the project and board
+membership to the selected board. Hosts are fixed to github.com and gitlab.com.
+
+Selecting a board never copies cards, exports data or migrates a project.
+Remote operations must read the selected provider directly, without a
+persistent local mirror. If a read fails, report the gap and stop.
+
 ## Project settings and issue sources
 
 `init` writes explicit configuration. Customize the TOML before the first applied card. Explicit values override profile defaults. To use a custom flow, write a file like this one

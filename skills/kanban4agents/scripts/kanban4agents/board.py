@@ -1,4 +1,4 @@
-"""One local SQLite event log. Each successful mutation appends one card snapshot."""
+"""Dispatch board operations and commit local changes to the SQLite event log."""
 
 import hashlib
 import json
@@ -7,6 +7,8 @@ from contextlib import closing
 from datetime import datetime, timezone
 
 from . import classification, profiles, sources, staleness, workflow
+
+lazy from . import authority
 
 
 def encode(value):
@@ -132,27 +134,31 @@ def read(db, cards, config, request):
     return {"project": config, "cards": items}
 
 
-def run(root, request, token=None):  # ruff: ignore[C901, PLR0912, PLR0915] Existing complexity tracked in #62
-    """Validate a preview again under the write lock, then commit exactly once."""
+def _validate_request(request: dict, token: str | None) -> None:
+    if token is not None and not token:
+        raise ValueError("An apply token cannot be empty")
+    if "confirmed_by" in request and (request["op"] != "create" or not token):
+        raise ValueError("Use --confirmed-by only when applying a creation preview")
+
+
+def _check_local_path(database):
+    if database.parent.is_symlink() or database.is_symlink():
+        raise ValueError("Refusing symlinked configuration or board")
+
+
+def run(root, request, token=None):
+    """Resolve the selected authority before any local preview, replay or write."""
     root = root.resolve(strict=True)
     path = root / ".kanban4agents.toml"
-    folder = root / ".kanban4agents"
-    database = folder / "board.sqlite3"
-    if any(p.is_symlink() for p in (path, folder, database)):
+    if path.is_symlink():
         raise ValueError("Refusing symlinked configuration or board")
     if not root.is_dir():
         raise ValueError("Choose a project directory")
+    _validate_request(request, token)
+    database = root / ".kanban4agents" / "board.sqlite3"
     op = request["op"]
-    if token is not None and not token:
-        raise ValueError("An apply token cannot be empty")
-    # Confirmation is a receipt for a specific preview, never input to its classification.
-    proposal = request.copy()
-    confirmer = None
-    if "confirmed_by" in proposal:
-        if op != "create" or not token:
-            raise ValueError("Use --confirmed-by only when applying a creation preview")
-        confirmer = workflow.identity(proposal.pop("confirmed_by"))
     if op == "init":
+        _check_local_path(database)
         return initialize(
             root, path, {k: v for k, v in request.items() if k != "op"}, token
         )
@@ -165,8 +171,33 @@ def run(root, request, token=None):  # ruff: ignore[C901, PLR0912, PLR0915] Exis
         return sources.read_issue(
             config["provider"], config["repository"], request["id"]
         )
+    if "board" not in config:
+        _check_local_path(database)
+    if op == "capabilities":
+        return authority.capabilities(authority.identity(root, config), database)
+    if "board" in config:
+        if op == "profiles" and "card" not in request:
+            return classification.describe(config)
+        backend = config["board"]["backend"]
+        raise ValueError(f"{backend} board operations are unsupported by this client")
 
-    if token and not database.exists():
+    return _run_local(database, config, request, token)
+
+
+def _database_exists(database):
+    # Path.exists() also hides permission errors. Only a missing file is empty.
+    try:
+        database.stat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _source(database, config, proposal, token, confirmer):
+    folder = database.parent
+    root = folder.parent
+    exists = _database_exists(database)
+    if token and not exists:
         # A bad first token should not create a directory, journal or empty database.
         first_card = workflow.transition({}, config, proposal)
         if digest(str(root), config, None, proposal, first_card) != token:
@@ -182,11 +213,36 @@ def run(root, request, token=None):  # ruff: ignore[C901, PLR0912, PLR0915] Exis
                 file.write("*\n")
         except FileExistsError:
             pass
-        source = database.as_uri() + "?mode=rwc"
-    elif database.exists():
-        source = database.as_uri() + "?mode=ro"
-    else:
-        source = ":memory:"
+        return database.as_uri() + "?mode=rwc"
+    return database.as_uri() + "?mode=ro" if exists else ":memory:"
+
+
+def _replay(db, token, request, cards):
+    previous = db.execute("SELECT * FROM events WHERE token=?", (token,)).fetchone()
+    if not previous:
+        return None
+    if json.loads(previous["request"]) != request:
+        raise ValueError("Token belongs to a different request")
+    return {
+        "applied": True,
+        "replayed": True,
+        "token": token,
+        "original_snapshot": json.loads(previous["snapshot"]),
+        "card": workflow.view(cards[previous["number"]], cards),
+    }
+
+
+def _run_local(database, config, request, token):
+    """Validate a preview again under the write lock, then commit exactly once."""
+    root = database.parent.parent
+    path = root / ".kanban4agents.toml"
+    op = request["op"]
+    # A confirmation is a receipt, never input to classification.
+    proposal = request.copy()
+    confirmer = None
+    if "confirmed_by" in proposal:
+        confirmer = workflow.identity(proposal.pop("confirmed_by"))
+    source = _source(database, config, proposal, token, confirmer)
 
     with closing(sqlite3.connect(source, uri=True, timeout=5)) as db, db:
         db.row_factory = sqlite3.Row
@@ -197,20 +253,8 @@ def run(root, request, token=None):  # ruff: ignore[C901, PLR0912, PLR0915] Exis
         cards, head = load(db, config)
         if op in ("board", "next", "show", "profiles"):
             return read(db, cards, config, request)
-        if token:
-            previous = db.execute(
-                "SELECT * FROM events WHERE token=?", (token,)
-            ).fetchone()
-            if previous:
-                if json.loads(previous["request"]) != request:
-                    raise ValueError("Token belongs to a different request")
-                return {
-                    "applied": True,
-                    "replayed": True,
-                    "token": token,
-                    "original_snapshot": json.loads(previous["snapshot"]),
-                    "card": workflow.view(cards[previous["number"]], cards),
-                }
+        if token and (previous := _replay(db, token, request, cards)):
+            return previous
 
         card = workflow.transition(cards, config, proposal)
         plan = digest(str(root), config, head, proposal, card)

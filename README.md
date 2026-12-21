@@ -197,9 +197,22 @@ This preview includes the alpha.4 observation policy. Upgrade all clients that s
 
 See the [staleness policy](skills/kanban4agents/references/commands.md#staleness-policy) for inheritance, examples and compatibility.
 
+## Choose the board
+
+Run `k4a capabilities` in a configured project to see which board owns
+the cards and which operations the current client can perform. The command
+does not create a database, contact a provider or change an assignment.
+
+Existing projects continue to use SQLite, including projects with
+`provider = "github"` or `provider = "gitlab"` for issue lookups.
+The optional [board settings](skills/kanban4agents/references/commands.md#board-selection-and-capabilities)
+let you select a GitHub Project or GitLab board explicitly. This preview
+recognizes remote boards and reports their operations as unsupported.
+Keep using the provider directly until its adapter is available.
+
 ## Boundaries of this preview
 
-- The local SQLite board is authoritative. Processes sharing one project directory serialize updates. Separate clones and hosts do not synchronize.
+- SQLite is the default. Processes sharing one local board serialize updates. Separate clones and hosts do not synchronize. Selecting a remote board leaves any existing SQLite data in place and disables local board operations.
 - Mutations require the matching preview token. A conflicting change invalidates pending previews. Repeating an applied request with its original token returns the current card and the original snapshot.
 - Human, AI and automation aliases identify participants by convention. The tool checks the presence of evidence and recorded ownership. People remain responsible for verifying identity, permission and evidence.
 - The optional GitHub and GitLab adapters read individual issues with an authenticated `gh` or `glab` client. Local delivery never closes an external issue. The tool does not launch agents, queues or deployments.
