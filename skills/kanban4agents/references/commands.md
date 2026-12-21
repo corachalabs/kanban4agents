@@ -1,14 +1,26 @@
 # Operating the board
 
-With the installed `k4a` command, run these examples from the project directory.
-Use `k4a --root /path/to/project` before the subcommand to work elsewhere.
+## Run outside the project's environment
 
-If you only have the skill, set `SKILL` to its directory and `PROJECT` to the target
-project. Define this shortcut in a POSIX shell to run the same examples.
+Install the CLI once from a Kanban4Agents checkout with
+`uv tool install --python 3.15 .` or `uv tool install --python 3.15 '.[tui]'`
+for the interactive viewer. Run `k4a` in any project, including a legacy app
+with its own Python 3.9 environment. Use `k4a --root /path/to/project` before
+the subcommand to work elsewhere. Leave the app's interpreter, virtual
+environment and dependency files as they are.
+
+If you only have the skill, set `SKILL` to its directory and `PROJECT` to the
+target project. Define this shortcut in a POSIX shell to run the same examples
+in a temporary environment. uv can download Python 3.15 on first use.
 
 ```sh
-k4a() { python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" "$@"; }
+k4a() {
+    uv run --no-project --isolated --python 3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" "$@"
+}
 ```
+
+For offline use with a separate Python 3.15+ interpreter, replace
+`uv run --no-project --isolated --python 3.15` with its absolute path.
 
 Preview a new board with either setup.
 
@@ -43,11 +55,11 @@ k4a deliver 1 --actor ai:builder
 
 ## Terminal viewer
 
-Use the optional `tui` extra for interactive browsing. From a checkout that includes the viewer, run `uv run --locked --extra tui k4a --root "$PROJECT" view`. If you only have the standalone skill, install Textual in a Python 3.11+ virtual environment and use that environment's interpreter for the bundled script.
+Use the optional `tui` extra for interactive browsing. If you only have the
+standalone skill, request Textual in the temporary environment for this command.
 
 ```sh
-python3 -m pip install 'textual>=6'
-python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" view
+uv run --no-project --isolated --python 3.15 --with 'textual>=6' "$SKILL/scripts/kanban.py" --root "$PROJECT" view
 ```
 
 In a project with an existing board, choose a starting view.

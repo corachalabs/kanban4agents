@@ -7,7 +7,7 @@ name = "kanban4agents"
 version = "0.1.0a3.post1"
 description = "Manage a local project board with previewed changes and delivery checks."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.15"
 dependencies = []
 
 [project.optional-dependencies]
@@ -37,7 +37,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"
+target-version = "py315"
 include = ["*.py", "*.pyi"]
 
 [tool.ruff.lint]

@@ -6,7 +6,7 @@ A critical release can depend on a lower-priority fix. Kanban4Agents recommends 
 
 ## Get started
 
-The skill lets an agent manage a board from a conversation. You can also run the same Python commands yourself in a terminal or script. The skill and core CLI use Python 3.11 or newer and the standard library. The optional [terminal viewer](#browse-a-board-in-the-terminal) uses Textual.
+The skill lets an agent manage a board from a conversation. You can also run the same commands in a terminal or script. The skill and core CLI use Python 3.15 or newer and the standard library. The optional [terminal viewer](#browse-a-board-in-the-terminal) uses Textual. Your project can use any language or Python version.
 
 ### Install in Codex
 
@@ -66,10 +66,10 @@ uv can [download a compatible Python interpreter](https://docs.astral.sh/uv/conc
 
 ### Run the standalone script
 
-The skill includes the same CLI. With Python 3.11 or newer, you can run it directly. From a Kanban4Agents checkout, try the offline demo.
+The skill includes the same CLI. With Python 3.15 or newer, you can run it directly. From a Kanban4Agents checkout, try the offline demo.
 
 ```sh
-python3 examples/demo.py
+python3.15 examples/demo.py
 ```
 
 The demo uses a temporary directory, synthetic evidence and two cards. It shows a refused delivery, an independent review and a newly unblocked release. It makes no network requests.
@@ -79,22 +79,22 @@ To preview a board in another project, set `PROJECT` to an existing directory. I
 ```sh
 SKILL="$PWD/skills/kanban4agents"
 PROJECT="/path/to/your/project"
-python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --profile software
+python3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --profile software
 ```
 
 Review the proposed TOML. To write `.kanban4agents.toml`, repeat the same command with `--apply TOKEN` using the returned token. Once configured, you can inspect the board and ask for the next available task.
 
 ```sh
-python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
-python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" next
+python3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
+python3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" next
 ```
 
 Both entry points share the same local board and return the same JSON for `board` and `next`.
 
-If you use [uv](https://docs.astral.sh/uv/guides/scripts/), you can also run the script directly from the checkout. This example selects Python 3.12 and displays the available commands.
+With [uv](https://docs.astral.sh/uv/guides/scripts/), run the bundled script from any directory in a temporary environment. Use the same `SKILL` and `PROJECT` paths as above.
 
 ```sh
-uv run --no-project --python 3.12 skills/kanban4agents/scripts/kanban.py --help
+uv run --no-project --isolated --python 3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
 ```
 
 ## Browse a board in the terminal
@@ -120,7 +120,7 @@ Run `k4a view` in your project or `k4a --root "$PROJECT" view --all` to include 
 A hotfix may skip a planning stage and still need every production check. A research task can require a report and sources on the same board. Try the [sample configuration](examples/card-types.toml) in isolation.
 
 ```sh
-python3 examples/card_types.py
+python3.15 examples/card_types.py
 ```
 
 Define named profiles under `[profiles]` and map types to them in `[routing]`. A profile can extend a preset or another named profile. It inherits omitted fields and replaces any list it supplies. Use `profiles` to see the rules for new cards, `create --type hotfix` to select a route and `show ID` to inspect the rules saved on an existing card.
@@ -129,7 +129,7 @@ The board keeps its original project settings and shared priority order. You can
 
 ## Classify a request
 
-Try `python3 examples/classification.py` to compare three modes with simulated proposals and approval. See the [sample TOML](examples/classification.toml) and [command guide](skills/kanban4agents/references/commands.md#classification).
+Try `python3.15 examples/classification.py` to compare three modes with simulated proposals and approval. See the [sample TOML](examples/classification.toml) and [command guide](skills/kanban4agents/references/commands.md#classification).
 
 | Mode | Who chooses the type |
 | --- | --- |
@@ -180,7 +180,7 @@ Run the **uv** commands from the repository root. The optional **mise** tasks ru
 
 ### Python checks
 
-Only `format` rewrites source files. Ruff targets Python 3.11 and 88 columns.
+Only `format` rewrites source files. Ruff targets Python 3.15 and 88 columns.
 GitHub Actions runs the same checks across the full checkout and exercises
 the hook in temporary repositories, including changes to the task and hook settings.
 
@@ -227,7 +227,7 @@ uv run --locked python -m pytest -q --lf
 
 For a failing `unittest` subtest, use `-k` with the parent method name. If the cache has no recorded failures, `--lf` runs the full suite.
 
-Run the standard checks before submitting a change. With Python alone, `python3 -m unittest discover -s tests -v` runs only the legacy `test_*.py` cases. The `check_*.py` scripts run separately because they need Git, uv or an installed CLI. The worktree check can start with an empty package cache, and the installation checks run without pytest.
+Run the standard checks before submitting a change. With Python alone, `python3.15 -m unittest discover -s tests -v` runs only the legacy `test_*.py` cases. The `check_*.py` scripts run separately because they need Git, uv or an installed CLI. The worktree check can start with an empty package cache, and the installation checks run without pytest.
 
 ### Local property tests
 

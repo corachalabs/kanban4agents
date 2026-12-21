@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        python: ["3.11", "3.14"]
+        python: ["3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,12 +39,10 @@ jobs:
       - name: Prepare linked worktrees from one uv cache
         run: uv run --no-project --isolated python tests/check_worktrees.py
       - name: Check Python formatting and lint with Ruff
-        if: matrix.python == '3.11'
         run: |
           uv run --locked ruff format --check --diff .
           uv run --locked ruff check --no-fix .
       - name: Check for new Python duplicates with jscpd
-        if: matrix.python == '3.11'
         run: uv run --locked jscpd --baseline .jscpd-baseline.json --fail-on-new-clones --new-only .
       - name: Run the unit suite with pytest
         run: uv run --locked python -m pytest -q
@@ -55,7 +53,7 @@ jobs:
       - name: Compare the installed wheel and the standalone skill
         run: |
           uv build
-          uv tool install dist/*.whl
+          uv tool install --python "${{ matrix.python }}" dist/*.whl
           uv run --no-project --isolated python tests/check_install.py "$(uv tool dir --bin)/k4a" --viewer core
       - name: Verify the interactive viewer in a clean environment
         run: |
