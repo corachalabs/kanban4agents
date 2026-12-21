@@ -2,6 +2,14 @@
 
 An agent skill and a Python command-line interface (CLI) for people, AI assistants and automation sharing a local project board. A Coracha Labs preview.
 
+Kanban4Agents, including the standalone skill, is licensed under the
+[GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
+Third-party materials retain their own licenses.
+
+[Report a bug or suggest a change](CONTRIBUTING.md). Pull requests are
+currently limited to repository collaborators. We do not promise a response
+or review time.
+
 A critical release can depend on a lower-priority fix. Kanban4Agents recommends the fix first. It records who owns the work, what needs to happen next and which acceptance checks still need evidence. The release becomes available when the fix reaches `Delivered`.
 
 ## Get started

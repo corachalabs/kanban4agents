@@ -45,6 +45,7 @@ class GitFixture(unittest.TestCase):
             "pyproject.toml",
             "uv.lock",
             "README.md",
+            "LICENSE",
             "lefthook.yml",
             "mise.toml",
         ):

@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/cli.yml"
+      - "LICENSE"
       - "pyproject.toml"
       - "uv.lock"
       - "lefthook.yml"
