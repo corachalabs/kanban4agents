@@ -10,15 +10,15 @@ The skill lets an agent manage a board from a conversation. You can also run the
 
 For regular use across projects, [install the CLI once with uv](#install-the-cli-from-github). See [the legacy project example](#use-k4a-with-a-legacy-project) to keep an existing virtual environment active. If you only need an agent, the skill includes its own copy of the CLI.
 
-The commands below pin the same [development revision](https://github.com/corachalabs/kanban4agents/commit/1d9bb7a781be59896594aef9b9a7e78fb4e1ccde) for the skill and the CLI. This preview includes the viewer and the Python 3.15 requirement.
-
 ### Install in Codex
 
-Paste this request into a **Codex chat** to install the skill.
+Paste this request into a **Codex chat** to install the skill from `main`.
 
 ```text
-$skill-installer install https://github.com/corachalabs/kanban4agents/tree/1d9bb7a781be59896594aef9b9a7e78fb4e1ccde/skills/kanban4agents
+$skill-installer install skills/kanban4agents from corachalabs/kanban4agents
 ```
+
+To try the terminal viewer, append `at commit 1d9bb7a` to use the [same revision as the CLI examples](https://github.com/corachalabs/kanban4agents/commit/1d9bb7a781be59896594aef9b9a7e78fb4e1ccde).
 
 Installing the skill leaves your projects untouched. Open the project you want to manage and ask Codex to preview its configuration.
 
