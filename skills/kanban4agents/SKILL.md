@@ -1,5 +1,6 @@
 ---
 name: kanban4agents
+license: AGPL-3.0-only
 description: Manage a project's Kanban4Agents board, classify cards, identify available work, coordinate ownership and handoffs, and check acceptance evidence before delivery. Use for explicit Kanban4Agents requests or delivery work in a project with .kanban4agents.toml.
 ---
 
