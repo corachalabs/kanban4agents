@@ -1,12 +1,12 @@
 """Build disposable Git repositories for the uv integration checks."""
 
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,6 +42,8 @@ class GitFixture(unittest.TestCase):
         self.git("config", "user.email", "test@example.invalid")
         for name in (
             ".gitignore",
+            ".jscpd.json",
+            ".jscpd-baseline.json",
             "pyproject.toml",
             "uv.lock",
             "README.md",

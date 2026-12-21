@@ -33,7 +33,7 @@ def _text(value: object) -> str:
     return value
 
 
-def read_issue(provider: str, repository: str, number: int) -> dict:
+def read_issue(provider: str, repository: str, number: int) -> dict:  # ruff: ignore[C901, PLR0912] Existing complexity tracked in #62
     """Return display metadata only. A closed issue is not proof of delivery."""
     validate_repository(provider, repository)
     if type(number) is not int or number < 1:
@@ -61,14 +61,14 @@ def read_issue(provider: str, repository: str, number: int) -> dict:
         raise ValueError(f"Install {cli} to read issues from {host}") from None
     except subprocess.TimeoutExpired:
         raise ValueError(f"{cli} issue lookup timed out") from None
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         raise ValueError(
             f"{cli} could not read this issue. Check access and authentication"
         ) from None
 
     try:
         issue = json.loads(result.stdout)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         raise ValueError(f"{cli} did not return valid JSON") from None
     if not isinstance(issue, dict):
         raise ValueError(f"Expected a single {provider} issue")
@@ -96,7 +96,7 @@ def read_issue(provider: str, repository: str, number: int) -> dict:
         if datetime.fromisoformat(updated).tzinfo is None:
             raise ValueError
         title = _text(issue["title"])
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         raise ValueError(f"Invalid or mismatched {provider} issue") from None
 
     return {

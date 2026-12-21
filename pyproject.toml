@@ -9,8 +9,11 @@ license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 description = "Manage a local project board with previewed changes and delivery checks."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.15"
 dependencies = []
+
+[project.optional-dependencies]
+tui = ["textual>=6"]
 
 [project.scripts]
 k4a = "kanban4agents.cli:main"
@@ -23,9 +26,10 @@ module-root = "skills/kanban4agents/scripts"
 
 [dependency-groups]
 dev = [
-    "black==26.12.0",
+    "jscpd==5.4.4",
     "lefthook==2.3.3",
     "pytest==9.2.0",
+    "ruff==0.17.8",
 ]
 properties = ["hypothesis==6.177.1"]
 
@@ -33,6 +37,13 @@ properties = ["hypothesis==6.177.1"]
 minversion = "9.0"
 testpaths = ["tests"]
 
-[tool.black]
+[tool.ruff]
 line-length = 88
-target-version = ["py311"]
+target-version = "py315"
+include = ["*.py", "*.pyi"]
+
+[tool.ruff.lint]
+select = [
+    "E4", "E7", "E9", "F", "B", "FBT003", "PIE", "RET", "SIM", "RUF100",
+    "C901", "PLR0912", "PLR0913", "PLR0915",
+]

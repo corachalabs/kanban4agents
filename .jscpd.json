@@ -1,0 +1,8 @@
+{
+  "format": ["python"],
+  "formatsExts": {"python": ["py", "pyi"]},
+  "minTokens": 45,
+  "minLines": 5,
+  "ignore": ["**/.venv/**", "**/dist/**", "**/__pycache__/**"],
+  "reporters": ["console"]
+}

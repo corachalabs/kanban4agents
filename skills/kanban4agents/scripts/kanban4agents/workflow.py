@@ -94,7 +94,7 @@ def new_card(cards, config, change):
     }
 
 
-def transition(cards, config, change):
+def transition(cards, config, change):  # ruff: ignore[C901, PLR0912, PLR0915] Existing complexity tracked in #62
     actor = identity(change["actor"])
     op = change["op"]
     if "priority" in change and change["priority"] not in config["priorities"]:
@@ -177,7 +177,7 @@ def transition(cards, config, change):
                 f"Unknown stage. Choose from {stages}. Use deliver for closure"
             )
         if stages.index(target) > current + 1:
-            raise ValueError(f"Next stage is {stages[current+1]}")
+            raise ValueError(f"Next stage is {stages[current + 1]}")
         if stages.index(target) < current:
             card["evidence"].clear()
         card["stage"] = target

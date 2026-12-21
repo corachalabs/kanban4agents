@@ -6,7 +6,13 @@ description: Manage a project's Kanban4Agents board, classify cards, identify av
 
 # Kanban4Agents
 
-Work from the requested project directory. Invoke the bundled `scripts/kanban.py` with Python 3.11 or newer. Point `--root` at the directory containing `.kanban4agents.toml`, even when the skill lives elsewhere. All collaborators must use the same local board. See [commands and examples](references/commands.md) for initialization, project profiles, evidence keys and handoffs.
+Use Python 3.15 or newer for Kanban4Agents. Keep the project's interpreter, dependencies and lockfile unchanged. From the requested project directory, set `SKILL` to this skill's directory and `PROJECT` to the project root. For an existing board, run
+
+```sh
+uv run --no-project --isolated --python 3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
+```
+
+With an existing separate Python 3.15+ interpreter, you can invoke the script directly. All collaborators must point `--root` at the same local board. See [commands and examples](references/commands.md) for offline usage, initialization, project profiles, evidence keys and handoffs.
 
 ## Establish scope
 

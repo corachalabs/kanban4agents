@@ -32,15 +32,19 @@ of liability.
 
 ## Get started
 
-The skill lets an agent manage a board from a conversation. You can also run the same Python commands yourself in a terminal or script. Both use Python 3.11 or newer and the standard library.
+The skill lets an agent manage a board from a conversation. You can also run the same commands in a terminal or script. The skill and core CLI use Python 3.15 or newer and the standard library. The optional [terminal viewer](#browse-a-board-in-the-terminal) uses Textual. Your project can use any language or Python version.
+
+For regular use across projects, [install the CLI once with uv](#install-the-cli-from-github). See [the legacy project example](#use-k4a-with-a-legacy-project) to keep an existing virtual environment active. If you only need an agent, the skill includes its own copy of the CLI.
 
 ### Install in Codex
 
-Paste this request into a **Codex chat** to install the skill from the `v0.1.0-alpha.3` tag.
+Paste this request into a **Codex chat** to install the skill from `main`.
 
 ```text
-$skill-installer install https://github.com/corachalabs/kanban4agents/tree/v0.1.0-alpha.3/skills/kanban4agents
+$skill-installer install skills/kanban4agents from corachalabs/kanban4agents
 ```
+
+To try the terminal viewer, append `at commit 1d9bb7a` to use the [same revision as the CLI examples](https://github.com/corachalabs/kanban4agents/commit/1d9bb7a781be59896594aef9b9a7e78fb4e1ccde).
 
 Installing the skill leaves your projects untouched. Open the project you want to manage and ask Codex to preview its configuration.
 
@@ -60,7 +64,7 @@ For an agent that supports local skills, copy the entire [kanban4agents director
 If you already use [Vercel's skills CLI](https://github.com/vercel-labs/skills/blob/v1.11.0/docs/commands.md), run this from the target project with Node.js and npx available.
 
 ```sh
-npx skills@1.11.0 add corachalabs/kanban4agents@v0.1.0-alpha.3 --skill kanban4agents --agent codex
+npx skills@1.11.0 add corachalabs/kanban4agents@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde --skill kanban4agents --agent codex
 ```
 
 This installs the skill for Codex in the current project. Use `--list` to inspect the available skills before installing. Only this optional installer needs Node.js.
@@ -69,33 +73,51 @@ This installs the skill for Codex in the current project. Use `--list` to inspec
 
 ### Install the CLI from GitHub
 
-With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, install the CLI from a pinned revision. The original `v0.1.0-alpha.3` tag predates the package.
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, run this once from any directory. uv creates a [dedicated tool environment](https://docs.astral.sh/uv/concepts/tools/) and can download Python 3.15 if needed. Add `--no-python-downloads` to use an existing interpreter only.
 
 ```sh
-uv tool install git+https://github.com/corachalabs/kanban4agents.git@ea65f7f6532320502a4e0eafb36189ad949d6b27
+uv tool install --python 3.15 git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde
 k4a --help
 ```
 
-uv keeps the tool in its own virtual environment. Run `uv tool dir --bin` to find the executable directory. If your shell cannot find `k4a`, run `uv tool update-shell` and open a new terminal.
+For interactive browsing, use the [installation with Textual](#browse-a-board-in-the-terminal). If your shell cannot find `k4a`, run `uv tool update-shell` and open a new terminal.
 
 To try it once without installing the command permanently, use
 
 ```sh
-uvx --from git+https://github.com/corachalabs/kanban4agents.git@ea65f7f6532320502a4e0eafb36189ad949d6b27 k4a --help
+uvx --python 3.15 --from git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde k4a --help
 ```
 
-From the project you want to manage, preview a board with `k4a init --name "Atlas" --profile software`. Read the proposed TOML and repeat the command with `--apply TOKEN` using the returned token to write it. Then try `k4a board` and `k4a next`. The [command guide](skills/kanban4agents/references/commands.md) shows how to create and manage cards.
+To upgrade, repeat the install command with `--reinstall` and the new revision after `@`. Run `uv tool uninstall kanban4agents` to remove the command. Your project configuration and board stay in the project directory.
 
-To upgrade, run `uv tool install --reinstall` with the Git URL above and replace the commit after `@` with the new revision. Run `uv tool uninstall kanban4agents` to remove the command. Your project configuration and board stay in the project directory.
+### Use k4a with a legacy project
 
-uv can [download a compatible Python interpreter](https://docs.astral.sh/uv/concepts/python-versions/#disabling-automatic-python-downloads) separately if needed. Add `--no-python-downloads` to use only an existing interpreter. The package uses the Python standard library and requires no mise setup.
+Suppose Atlas requires Python 3.9 and pins older libraries. Leave its virtual environment active. Keep Kanban4Agents and Textual out of the application's dependencies. After the one-time installation above, run these commands from the Atlas directory.
+
+```sh
+python --version              # The application still uses Python 3.9
+uv tool list --show-python    # Kanban4Agents uses Python 3.15
+k4a init --name "Atlas" --profile software
+```
+
+`init` previews the configuration. Review it, then repeat the command with `--apply TOKEN`, replacing `TOKEN` with the returned value. Skip initialization if Atlas already has a board.
+
+```sh
+k4a board
+k4a next
+python --version              # Still Python 3.9
+```
+
+Applying the configuration writes `.kanban4agents.toml`. Creating a card stores local data under `.kanban4agents/`. The application's `.python-version`, `.venv`, dependency manifest and lockfile stay unchanged. The [command guide](skills/kanban4agents/references/commands.md) shows how to create and manage cards.
+
+For a project with a different toolchain, you can also run `k4a --root /path/to/atlas board` from outside the repository. Only the machine running `k4a` needs its Python runtime.
 
 ### Run the standalone script
 
-The skill includes the same CLI. With Python 3.11 or newer, you can run it directly. From a Kanban4Agents checkout, try the offline demo.
+The skill includes the same CLI. With Python 3.15 or newer, you can run it directly. From a Kanban4Agents checkout, try the offline demo.
 
 ```sh
-python3 examples/demo.py
+python3.15 examples/demo.py
 ```
 
 The demo uses a temporary directory, synthetic evidence and two cards. It shows a refused delivery, an independent review and a newly unblocked release. It makes no network requests.
@@ -105,30 +127,48 @@ To preview a board in another project, set `PROJECT` to an existing directory. I
 ```sh
 SKILL="$PWD/skills/kanban4agents"
 PROJECT="/path/to/your/project"
-python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --profile software
+python3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --profile software
 ```
 
 Review the proposed TOML. To write `.kanban4agents.toml`, repeat the same command with `--apply TOKEN` using the returned token. Once configured, you can inspect the board and ask for the next available task.
 
 ```sh
-python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
-python3 "$SKILL/scripts/kanban.py" --root "$PROJECT" next
+python3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
+python3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" next
 ```
 
-Both entry points return the same JSON and share the same local board.
+Both entry points share the same local board and return the same JSON for `board` and `next`.
 
-If you use [uv](https://docs.astral.sh/uv/guides/scripts/), you can also run the script directly from the checkout. This example selects Python 3.12 and displays the available commands.
+With [uv](https://docs.astral.sh/uv/guides/scripts/), run the bundled script from any directory in a temporary environment. Use the same `SKILL` and `PROJECT` paths as above.
 
 ```sh
-uv run --no-project --python 3.12 skills/kanban4agents/scripts/kanban.py --help
+uv run --no-project --isolated --python 3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" board
 ```
+
+## Browse a board in the terminal
+
+Install the optional `tui` extra to keep Textual in the tool's environment. This command also upgrades a core-only installation.
+
+```sh
+uv tool install --python 3.15 --reinstall "kanban4agents[tui] @ git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde"
+```
+
+Run `k4a view` in your project or `k4a --root "$PROJECT" view --all` to include delivered cards. See the [viewer guide](skills/kanban4agents/references/commands.md#terminal-viewer) for standalone setup, keyboard controls and plain text output.
+
+From a Kanban4Agents checkout, try a disposable board.
+
+```sh
+uv run --locked --extra tui python examples/viewer.py
+```
+
+Select card 2 and press **Enter** to see why publishing depends on card 1. Press **Esc** to return, **Tab** to switch between table and Kanban layouts, and **q** to quit. The demo uses the bundled script to create four synthetic cards in a temporary directory. Once the dependencies are installed, it runs offline.
 
 ## Choose a workflow for each card type
 
 A hotfix may skip a planning stage and still need every production check. A research task can require a report and sources on the same board. Try the [sample configuration](examples/card-types.toml) in isolation.
 
 ```sh
-python3 examples/card_types.py
+python3.15 examples/card_types.py
 ```
 
 Define named profiles under `[profiles]` and map types to them in `[routing]`. A profile can extend a preset or another named profile. It inherits omitted fields and replaces any list it supplies. Use `profiles` to see the rules for new cards, `create --type hotfix` to select a route and `show ID` to inspect the rules saved on an existing card.
@@ -137,7 +177,7 @@ The board keeps its original project settings and shared priority order. You can
 
 ## Classify a request
 
-Try `python3 examples/classification.py` to compare three modes with simulated proposals and approval. See the [sample TOML](examples/classification.toml) and [command guide](skills/kanban4agents/references/commands.md#classification).
+Try `python3.15 examples/classification.py` to compare three modes with simulated proposals and approval. See the [sample TOML](examples/classification.toml) and [command guide](skills/kanban4agents/references/commands.md#classification).
 
 | Mode | Who chooses the type |
 | --- | --- |
@@ -149,7 +189,7 @@ The skill interprets the type descriptions. The CLI can also classify from optio
 
 ## Set staleness thresholds
 
-The alpha.4 development checkout adds an observation policy. The pinned alpha.3 installations above predate this feature. Use `uv run --locked k4a` from the checkout to try it.
+This preview includes the alpha.4 observation policy. Upgrade all clients that share a board before enabling it. Earlier alpha.3 clients cannot read the new section.
 
 - Existing boards stay off until you opt in. Their history stays intact.
 - New boards use `observe` with 24 hours for inactivity and 72 hours without progress. Use `init --staleness off` to keep the previous configuration format.
@@ -167,18 +207,65 @@ See the [staleness policy](skills/kanban4agents/references/commands.md#staleness
 
 ## Develop and verify
 
-Run the **uv** commands from the repository root. The optional **mise** tasks run the same commands and select the uv version used in CI. Review `mise.toml` before trusting it. The CLI and standalone skill still use only the Python standard library.
+Follow the [Coracha Labs Python decision](https://github.com/corachalabs/corachalabs.github.io/blob/149c7cd64277e5367399e8fb4f959a880415c985/docs/decisions/python-style.md)
+and the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html).
+Search for existing behavior before adding another implementation. Prefer a
+private module helper unless a closure needs to remember a local value and
+does so more clearly than passing an argument. Keep optional imports at
+the feature boundary so the standalone CLI works with the standard library.
+
+Run the **uv** commands from the repository root. The optional **mise** tasks run the same commands and select the uv version used in CI. Review `mise.toml` before trusting it.
 
 | Task | Direct commands | Optional shortcut |
 | --- | --- | --- |
 | Prepare the environment | `uv sync --locked` | `mise run setup` |
-| Format Python files | `uv run --locked black .` | `mise run format` |
-| Check formatting | `uv run --locked black --check --diff .` | `mise run lint` |
+| Format Python files | `uv run --locked ruff format .` | `mise run format` |
+| Check formatting, lint and new duplicates | Run the three [Python checks](#python-checks) below | `mise run lint` |
+| Review semantic matches on this machine | See [local semantic review](#local-semantic-review) | `mise run semantic` |
 | Run unit tests | `uv run --locked python -m pytest -q` | `mise run test` |
-| Run standard checks | Run lint and unit tests, then `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
+| Run standard checks | Run lint and unit tests, then `uv run --locked --isolated --extra tui python -m pytest -q tests/viewer_tui_test.py`, `uv run --locked python -m pytest -q tests/check_hooks.py`, `uv run --locked python tests/check_worktrees.py` and `uv build` | `mise run check` |
 | Run full local checks | Run the standard checks, then `uv run --locked --isolated --group properties python -m pytest -q properties` | `mise run check-full` |
 
-Only `format` rewrites source files. Black uses 88 columns and targets Python 3.11. GitHub Actions checks formatting and exercises the hook in temporary repositories, including on changes to `lefthook.yml` or `mise.toml` alone.
+### Python checks
+
+Only `format` rewrites source files. Ruff targets Python 3.15 and 88 columns.
+GitHub Actions runs the same checks across the full checkout and exercises
+the hook in temporary repositories, including changes to the task and hook settings.
+
+```sh
+uv run --locked ruff format --check --diff .
+uv run --locked ruff check --no-fix .
+uv run --locked jscpd --baseline .jscpd-baseline.json --fail-on-new-clones --new-only .
+```
+
+jscpd compares Python files, including examples, tests and stubs, starting at
+45 tokens and five lines. Resolve new copies before merging. [Issue #62](https://github.com/corachalabs/kanban4agents/issues/62)
+tracks the five matches from `ed981a6` and the seven functions with
+Ruff complexity exceptions. When changing one of these functions, run
+`uv run --locked ruff check --ignore-noqa <file>` on the merge base and
+the proposed revision with the same Ruff version and settings. Report each
+affected metric in the PR and fix any increase before merging.
+
+To inspect all duplicate matches, run
+`uv run --locked jscpd .`. After removing a copy, run
+`uv run --locked jscpd --baseline .jscpd-baseline.json --update-baseline .`
+and review the diff. Keep only the remaining historical fingerprints.
+
+### Local semantic review
+
+Use this optional search when functions might perform the same job with
+different code. Download the default CodeRankEmbed model once (548 MB),
+then run the second command on demand.
+
+```sh
+uv run --locked jscpd --semantic-download
+uv run --locked jscpd --semantic --semantic-provider local --semantic-scope same --kind semantic .
+```
+
+The model runs on the local CPU and caches embeddings. Keep API keys and
+remote endpoints out of this workflow. Inspect each candidate before
+sharing code. Similarity does not establish equivalent behavior.
+Setup, hooks, `check`, `check-full` and GitHub Actions skip both steps.
 
 ### Run and write tests
 
@@ -193,7 +280,7 @@ uv run --locked python -m pytest -q --lf
 
 For a failing `unittest` subtest, use `-k` with the parent method name. If the cache has no recorded failures, `--lf` runs the full suite.
 
-Run the standard checks before submitting a change. With Python alone, `python3 -m unittest discover -s tests -v` runs only the legacy `test_*.py` cases. The `check_*.py` scripts run separately because they need Git, uv or an installed CLI. The worktree check can start with an empty package cache, and the installation checks run without pytest.
+Run the standard checks before submitting a change. With Python alone, `python3.15 -m unittest discover -s tests -v` runs only the legacy `test_*.py` cases. The `check_*.py` scripts run separately because they need Git, uv or an installed CLI. The worktree check can start with an empty package cache, and the installation checks run without pytest.
 
 ### Local property tests
 
@@ -209,7 +296,7 @@ Run `uv sync --locked` in each Git worktree. Keep a separate `.venv` in each one
 
 With the same Python version and all locked packages cached, try `uv sync --locked --offline` in a fresh worktree. If a package is missing, rerun `uv sync --locked` with network access.
 
-Run `uv run --locked python tests/check_worktrees.py` to verify this behavior. The test prepares two temporary Git worktrees. Only the first setup may fetch packages. After the second setup runs offline, the test checks both editable installs, Black, Lefthook and the shared Git hook.
+Run `uv run --locked python tests/check_worktrees.py` to verify this behavior. The test prepares two temporary Git worktrees. Only the first setup may fetch packages. After the second setup runs offline, the test checks both editable installs, Ruff, jscpd, Lefthook and the shared Git hook.
 
 ### Optional pre-commit check
 
@@ -221,10 +308,16 @@ uv run --locked python tools/hooks.py install
 
 Git shares the hook across linked worktrees. It skips branches without the staged-file helper. The installer refuses to replace an existing hook or change a custom `core.hooksPath`. To remove the project's hook, run `uv run --locked python tools/hooks.py uninstall` from a checkout containing the same installer.
 
-Lefthook checks temporary copies of the staged `.py` and `.pyi` files. It leaves the index and your working files untouched. If Black rejects a change, format the affected file with `uv run --locked black -- path/to/file.py`, review the diff and stage the intended changes again. Use `git add -p` to keep unrelated edits out of the commit.
+Lefthook checks staged `.py` and `.pyi` files with Ruff. It runs conventional
+jscpd over a temporary copy of the full Python index, including unchanged
+files and staged scan settings. This catches a new copy of an existing
+helper even when the original has unstaged edits. The hook leaves your
+index and working files untouched. For formatting failures run
+`uv run --locked ruff format -- path/to/file.py`, review the diff and use
+`git add -p` to stage only the intended changes.
 
 ### Installation checks
 
-To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. To test a public commit from this repository, use `uv run --locked python tests/check_install.py --git COMMIT`. The latter runs `uvx`, then installs and removes the tool in a temporary directory and checks that the board survives.
+To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. To test a public commit from this repository, use `uv run --locked python tests/check_install.py --git COMMIT`. The latter runs `uvx`, installs and removes the tool in a temporary directory, then reads the same board with the isolated script. It checks that a project pinned to Python 3.9 keeps its original files and gains no virtual environment or lockfile.
 
 Tests include simultaneous claims, idempotent retries, dependency cycles, handoffs, independent review, inherited profiles, mixed workflows, legacy boards and installing the skill into an unrelated directory. Provider tests use offline fixtures.

@@ -56,7 +56,7 @@ def _resolve(settings, profile, stage, kind):
     return policy
 
 
-def normalize(raw, definitions, resolved, config):
+def normalize(raw, definitions, resolved, config):  # ruff: ignore[C901] Existing complexity tracked in #62
     """Validate every layer, even dormant overrides, before accepting the TOML."""
     if not isinstance(raw, dict) or raw.keys() - DEFAULTS.keys() - {
         "mode",

@@ -41,7 +41,9 @@ class PolicyTests(unittest.TestCase):
             render("Atlas", staleness="recover")
 
     def test_precedence_is_per_field_and_uses_saved_profile(self):
-        config = parse(OBSERVE + """
+        config = parse(
+            OBSERVE
+            + """
             profiles.short.extends = "work"
             profiles.work.extends = "software"
             routing.default = "short"
@@ -54,7 +56,8 @@ class PolicyTests(unittest.TestCase):
             staleness.actors.ai.idle_after = "30m"
             staleness.actors.bot.stalled_after = "10h"
             staleness.actors.human.idle_after = "3h"
-        """)
+        """
+        )
         for profile, stage, owner, idle, stalled in (
             ("minimal", "Doing", None, 28800, 172800),
             ("software", "Doing", None, 14400, 172800),
@@ -77,13 +80,16 @@ class PolicyTests(unittest.TestCase):
                 )
 
     def test_stage_names_follow_configured_routes_and_custom_workflows(self):
-        config = parse(OBSERVE + """
+        config = parse(
+            OBSERVE
+            + """
             routing.ship = "production"
             profiles.research.extends = "minimal"
             profiles.research.stages = ["Gather", "Review notes"]
             staleness.stages.Release.idle_after = "3s"
             staleness.stages."Review notes".idle_after = "1h"
-        """)
+        """
+        )
         self.assertEqual(
             policy(config, "production", "Release")["idle_after_seconds"], 3
         )
@@ -150,12 +156,15 @@ class PolicyTests(unittest.TestCase):
                 parse(OBSERVE + fragment)
 
     def test_validate_saved_stages_after_a_profile_change(self):
-        source = OBSERVE + """
+        source = (
+            OBSERVE
+            + """
             routing.default = "software"
             profiles.quick.extends = "minimal"
             staleness.profiles.quick.idle_after = "48h"
             staleness.stages.Review.stalled_after = "60h"
         """
+        )
         # A quick card created under an older workflow can still be in Review.
         self.assertEqual(
             policy(parse(source), "quick", "Review")["stalled_after_seconds"], 216000

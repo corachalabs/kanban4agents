@@ -1,8 +1,8 @@
 """Exercise the opt-in Git hook in disposable repositories with the uv cache."""
 
 import os
-import unittest
 
+import pytest
 from git_fixture import GitFixture
 
 
@@ -16,34 +16,6 @@ class HookCheck(GitFixture):
             "uv", "run", "--locked", "python", "tools/hooks.py", action, **kwargs
         )
 
-    def test_only_staged_bytes_reach_black_and_the_commit(self):
-        self.manage("install")
-        self.hook.chmod(0o644)
-        self.manage("install")
-        self.assertTrue(os.access(self.hook, os.X_OK))
-        self.unrelated.write_text("other=1\n")
-        for name in ("-with spaces.py", "sample.pyi"):
-            with self.subTest(name=name):
-                source = self.repo / name
-                source.write_text("value=1\n")
-                self.git("add", "--", name)
-                source.write_text("value = 2\n")
-                before = self.git("write-tree")
-                output = self.git("commit", "-m", "Bad index", fail=True)
-                self.assertIn("would reformat", output)
-                self.assertEqual(self.git("write-tree"), before)
-                self.assertEqual(source.read_text(), "value = 2\n")
-
-                self.git("add", "--", name)
-                source.write_text("value=3\n")
-                self.git("commit", "-m", "Good index")
-                self.assertEqual(self.git("show", f"HEAD:{name}"), "value = 2\n")
-                self.assertEqual(source.read_text(), "value=3\n")
-                self.assertEqual(self.git("show", "HEAD:other.py"), "other = 0\n")
-                self.assertEqual(self.unrelated.read_text(), "other=1\n")
-        self.manage("uninstall")
-        self.assertFalse(self.hook.exists())
-
     def test_managed_hook_uses_the_linked_index(self):
         linked = self.repo.parent / "linked"
         self.git("worktree", "add", "--detach", str(linked))
@@ -51,7 +23,7 @@ class HookCheck(GitFixture):
         (linked / "other.py").write_text("other=1\n")
         self.git("add", "other.py", cwd=linked)
         output = self.git("commit", "-m", "Unformatted", cwd=linked, fail=True)
-        self.assertIn("would reformat", output)
+        self.assertIn("ruff format", output)
         self.assertEqual(self.git("status", "--porcelain"), "")
         self.assertEqual(self.git("show", ":other.py", cwd=linked), "other=1\n")
         self.assertEqual(self.git("show", ":other.py"), "other = 0\n")
@@ -99,5 +71,69 @@ class HookCheck(GitFixture):
             self.assertEqual(list(custom.iterdir()), [])
 
 
-if __name__ == "__main__":
-    unittest.main()
+@pytest.fixture
+def checkout(request: pytest.FixtureRequest) -> HookCheck:
+    """Reuse the disposable Git repository and its offline uv environment."""
+    repo = HookCheck()
+    request.addfinalizer(repo.doCleanups)
+    repo.setUp()
+    repo.manage("install")
+    return repo
+
+
+@pytest.mark.parametrize(
+    ("name", "bad_content", "diagnostic"),
+    [
+        ("-with spaces.py", "value=1\n", "ruff format"),
+        ("sample.pyi", "value=1\n", "ruff format"),
+        ("undefined.py", "value = unknown_variable\n", "F821"),
+    ],
+)
+def test_only_staged_bytes_reach_ruff_and_the_commit(
+    checkout: HookCheck, name: str, bad_content: str, diagnostic: str
+) -> None:
+    checkout.hook.chmod(0o644)
+    checkout.manage("install")
+    assert os.access(checkout.hook, os.X_OK)
+    checkout.unrelated.write_text("other=1\n")
+    source = checkout.repo / name
+    source.write_text(bad_content)
+    checkout.git("add", "--", name)
+    source.write_text("value = 2\n")
+    before = checkout.git("write-tree")
+    output = checkout.git("commit", "-m", "Bad index", fail=True)
+    assert diagnostic in output
+    assert checkout.git("write-tree") == before
+    assert source.read_text() == "value = 2\n"
+
+    checkout.git("add", "--", name)
+    source.write_text("value=3\n")
+    checkout.git("commit", "-m", "Good index")
+    assert checkout.git("show", f"HEAD:{name}") == "value = 2\n"
+    assert source.read_text() == "value=3\n"
+    assert checkout.git("show", "HEAD:other.py") == "other = 0\n"
+    assert checkout.unrelated.read_text() == "other=1\n"
+    checkout.manage("uninstall")
+    assert not checkout.hook.exists()
+
+
+def test_staged_copy_matches_unchanged_file_in_index(checkout: HookCheck) -> None:
+    original = checkout.repo / "original.py"
+    content = "".join(f"section_{i} = ({i}, {i + 1})\n" for i in range(12))
+    original.write_text(content)
+    checkout.git("add", original.name)
+    checkout.git("commit", "-m", "Original")
+
+    copy = checkout.repo / "copy.py"
+    copy.write_text(content)
+    checkout.git("add", copy.name)
+    before = checkout.git("write-tree")
+    # Neither the source nor the duplicate is present in the working files.
+    original.write_text("other = 0\n")
+    copy.write_text("other = 1\n")
+    (checkout.repo / ".jscpd.json").write_text('{"minTokens": 99999}\n')
+    output = checkout.git("commit", "-m", "Duplicate", fail=True)
+    assert original.name in output and copy.name in output
+    assert checkout.git("write-tree") == before
+    assert original.read_text() == "other = 0\n"
+    assert copy.read_text() == "other = 1\n"

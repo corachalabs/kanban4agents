@@ -211,7 +211,8 @@ class ClassificationTests(unittest.TestCase):
 
     def test_named_fallback_and_existing_routes(self):
         self.path.write_text(
-            CONFIG.replace('fallback = "production"', 'fallback = "strict"') + """
+            CONFIG.replace('fallback = "production"', 'fallback = "strict"')
+            + """
 [profiles.strict]
 extends = "production"
 required = ["tests", "review", "integration", "documentation", "production", "cleanup", "audit"]

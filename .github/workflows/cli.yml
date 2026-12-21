@@ -9,6 +9,9 @@ on:
       - "uv.lock"
       - "lefthook.yml"
       - "mise.toml"
+      - ".jscpd.json"
+      - ".jscpd-baseline.json"
+      - ".gitignore"
       - "**/*.py"
       - "**/*.pyi"
       - "skills/kanban4agents/**"
@@ -23,7 +26,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        python: ["3.11", "3.14"]
+        python: ["3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,18 +39,29 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Prepare linked worktrees from one uv cache
         run: uv run --no-project --isolated python tests/check_worktrees.py
-      - name: Check Python formatting with Black
-        if: matrix.python == '3.11'
-        run: uv run --locked black --check --diff .
+      - name: Check Python formatting and lint with Ruff
+        run: |
+          uv run --locked ruff format --check --diff .
+          uv run --locked ruff check --no-fix .
+      - name: Check for new Python duplicates with jscpd
+        run: uv run --locked jscpd --baseline .jscpd-baseline.json --fail-on-new-clones --new-only .
       - name: Run the unit suite with pytest
         run: uv run --locked python -m pytest -q
       - name: Check the opt-in hook in disposable repositories
         run: uv run --locked python -m pytest -q tests/check_hooks.py
+      - name: Test viewer navigation and resizing with Textual
+        run: uv run --locked --isolated --extra tui python -m pytest -q tests/viewer_tui_test.py
       - name: Compare the installed wheel and the standalone skill
         run: |
           uv build
-          uv tool install dist/*.whl
-          uv run --no-project --isolated python tests/check_install.py "$(uv tool dir --bin)/k4a"
+          uv tool install --python "${{ matrix.python }}" dist/*.whl
+          uv run --no-project --isolated python tests/check_install.py "$(uv tool dir --bin)/k4a" --viewer core
+      - name: Verify the interactive viewer in a clean environment
+        run: |
+          venv="$RUNNER_TEMP/k4a-tui"
+          uv venv "$venv"
+          uv pip install --python "$venv/bin/python" "kanban4agents[tui] @ file://$(realpath dist/*.whl)"
+          "$venv/bin/python" tests/check_install.py "$venv/bin/k4a" --viewer tui
       - name: Verify the GitHub install, one-off usage and removal
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:

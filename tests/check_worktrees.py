@@ -1,9 +1,9 @@
 """Verify locked setup in linked worktrees sharing a uv package cache."""
 
 import os
-from pathlib import Path
 import tomllib
 import unittest
+from pathlib import Path
 
 from git_fixture import GitFixture
 
@@ -68,7 +68,11 @@ class WorktreeCheck(GitFixture):
 
         lock = tomllib.loads((checkout / "uv.lock").read_text(encoding="utf-8"))
         versions = {pkg["name"]: pkg["version"] for pkg in lock["package"]}
-        for tool, flag in (("black", "--version"), ("lefthook", "version")):
+        for tool, flag in (
+            ("ruff", "--version"),
+            ("jscpd", "--version"),
+            ("lefthook", "version"),
+        ):
             version = self.call(scripts / f"{tool}{suffix}", flag, cwd=checkout)
             self.assertIn(versions[tool], version.split())
 
