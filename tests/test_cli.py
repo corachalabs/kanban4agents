@@ -53,6 +53,12 @@ class CLITests(unittest.TestCase):
             timeout=10,
         )
 
+    def test_init_and_board_do_not_import_viewer(self):
+        viewer = self.cli.parent / "kanban4agents" / "viewer.py"
+        viewer.write_text('raise AssertionError("Unexpected viewer import")\n')
+        self.commit("init", "--name", "Atlas")
+        self.assertEqual(self.call("board")["cards"], [])
+
     def test_redirected_view_works_without_site_packages(self):
         self.commit(
             "init",

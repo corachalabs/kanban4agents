@@ -6,8 +6,10 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import board, staleness, viewer
+from . import board, staleness
 from .profiles import PROFILES
+
+lazy from . import viewer
 
 
 class Once(argparse.Action):
