@@ -26,5 +26,5 @@ feedback. Explain any impact on the CLI, standalone skill or existing boards.
 
 These rules govern contributions to this repository. The
 [AGPL-3.0-only license](LICENSE) governs the software. See the Coracha Labs
-[contribution policy](https://github.com/corachalabs/corachalabs.github.io/blob/adce336b09ccb039c4ff52dd5e2104460a2e1d8f/docs/decisions/contributions.md)
-and [licensing decision](https://github.com/corachalabs/corachalabs.github.io/blob/adce336b09ccb039c4ff52dd5e2104460a2e1d8f/docs/decisions/licensing.md).
+[contribution policy](https://github.com/corachalabs/corachalabs.github.io/blob/fadfdc64f61aa2bbe414510e3aa4e4d59e318f2a/docs/decisions/contributions.md)
+and [licensing decision](https://github.com/corachalabs/corachalabs.github.io/blob/fadfdc64f61aa2bbe414510e3aa4e4d59e318f2a/docs/decisions/licensing.md).
