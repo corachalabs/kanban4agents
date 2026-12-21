@@ -8,12 +8,16 @@ A critical release can depend on a lower-priority fix. Kanban4Agents recommends 
 
 The skill lets an agent manage a board from a conversation. You can also run the same commands in a terminal or script. The skill and core CLI use Python 3.15 or newer and the standard library. The optional [terminal viewer](#browse-a-board-in-the-terminal) uses Textual. Your project can use any language or Python version.
 
+For regular use across projects, [install the CLI once with uv](#install-the-cli-from-github). See [the legacy project example](#use-k4a-with-a-legacy-project) to keep an existing virtual environment active. If you only need an agent, the skill includes its own copy of the CLI.
+
+The commands below pin the same [development revision](https://github.com/corachalabs/kanban4agents/commit/1d9bb7a781be59896594aef9b9a7e78fb4e1ccde) for the skill and the CLI. This preview includes the viewer and the Python 3.15 requirement.
+
 ### Install in Codex
 
-Paste this request into a **Codex chat** to install the skill from the `v0.1.0-alpha.3` tag.
+Paste this request into a **Codex chat** to install the skill.
 
 ```text
-$skill-installer install https://github.com/corachalabs/kanban4agents/tree/v0.1.0-alpha.3/skills/kanban4agents
+$skill-installer install https://github.com/corachalabs/kanban4agents/tree/1d9bb7a781be59896594aef9b9a7e78fb4e1ccde/skills/kanban4agents
 ```
 
 Installing the skill leaves your projects untouched. Open the project you want to manage and ask Codex to preview its configuration.
@@ -34,7 +38,7 @@ For an agent that supports local skills, copy the entire [kanban4agents director
 If you already use [Vercel's skills CLI](https://github.com/vercel-labs/skills/blob/v1.11.0/docs/commands.md), run this from the target project with Node.js and npx available.
 
 ```sh
-npx skills@1.11.0 add corachalabs/kanban4agents@v0.1.0-alpha.3 --skill kanban4agents --agent codex
+npx skills@1.11.0 add corachalabs/kanban4agents@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde --skill kanban4agents --agent codex
 ```
 
 This installs the skill for Codex in the current project. Use `--list` to inspect the available skills before installing. Only this optional installer needs Node.js.
@@ -43,26 +47,44 @@ This installs the skill for Codex in the current project. Use `--list` to inspec
 
 ### Install the CLI from GitHub
 
-With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, install the CLI from a pinned revision. The original `v0.1.0-alpha.3` tag predates the package.
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, run this once from any directory. uv creates a [dedicated tool environment](https://docs.astral.sh/uv/concepts/tools/) and can download Python 3.15 if needed. Add `--no-python-downloads` to use an existing interpreter only.
 
 ```sh
-uv tool install git+https://github.com/corachalabs/kanban4agents.git@ea65f7f6532320502a4e0eafb36189ad949d6b27
+uv tool install --python 3.15 git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde
 k4a --help
 ```
 
-uv keeps the tool in its own virtual environment. Run `uv tool dir --bin` to find the executable directory. If your shell cannot find `k4a`, run `uv tool update-shell` and open a new terminal.
+For interactive browsing, use the [installation with Textual](#browse-a-board-in-the-terminal). If your shell cannot find `k4a`, run `uv tool update-shell` and open a new terminal.
 
 To try it once without installing the command permanently, use
 
 ```sh
-uvx --from git+https://github.com/corachalabs/kanban4agents.git@ea65f7f6532320502a4e0eafb36189ad949d6b27 k4a --help
+uvx --python 3.15 --from git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde k4a --help
 ```
 
-From the project you want to manage, preview a board with `k4a init --name "Atlas" --profile software`. Read the proposed TOML and repeat the command with `--apply TOKEN` using the returned token to write it. Then try `k4a board` and `k4a next`. The [command guide](skills/kanban4agents/references/commands.md) shows how to create and manage cards.
+To upgrade, repeat the install command with `--reinstall` and the new revision after `@`. Run `uv tool uninstall kanban4agents` to remove the command. Your project configuration and board stay in the project directory.
 
-To upgrade, run `uv tool install --reinstall` with the Git URL above and replace the commit after `@` with the new revision. Run `uv tool uninstall kanban4agents` to remove the command. Your project configuration and board stay in the project directory.
+### Use k4a with a legacy project
 
-uv can [download a compatible Python interpreter](https://docs.astral.sh/uv/concepts/python-versions/#disabling-automatic-python-downloads) separately if needed. Add `--no-python-downloads` to use only an existing interpreter. The package requires no mise setup.
+Suppose Atlas requires Python 3.9 and pins older libraries. Leave its virtual environment active. Keep Kanban4Agents and Textual out of the application's dependencies. After the one-time installation above, run these commands from the Atlas directory.
+
+```sh
+python --version              # The application still uses Python 3.9
+uv tool list --show-python    # Kanban4Agents uses Python 3.15
+k4a init --name "Atlas" --profile software
+```
+
+`init` previews the configuration. Review it, then repeat the command with `--apply TOKEN`, replacing `TOKEN` with the returned value. Skip initialization if Atlas already has a board.
+
+```sh
+k4a board
+k4a next
+python --version              # Still Python 3.9
+```
+
+Applying the configuration writes `.kanban4agents.toml`. Creating a card stores local data under `.kanban4agents/`. The application's `.python-version`, `.venv`, dependency manifest and lockfile stay unchanged. The [command guide](skills/kanban4agents/references/commands.md) shows how to create and manage cards.
+
+For a project with a different toolchain, you can also run `k4a --root /path/to/atlas board` from outside the repository. Only the machine running `k4a` needs its Python runtime.
 
 ### Run the standalone script
 
@@ -99,21 +121,21 @@ uv run --no-project --isolated --python 3.15 "$SKILL/scripts/kanban.py" --root "
 
 ## Browse a board in the terminal
 
-The pinned installations above predate `k4a view`. From a checkout that includes the viewer, try a disposable board with the optional `tui` extra.
+Install the optional `tui` extra to keep Textual in the tool's environment. This command also upgrades a core-only installation.
+
+```sh
+uv tool install --python 3.15 --reinstall "kanban4agents[tui] @ git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde"
+```
+
+Run `k4a view` in your project or `k4a --root "$PROJECT" view --all` to include delivered cards. See the [viewer guide](skills/kanban4agents/references/commands.md#terminal-viewer) for standalone setup, keyboard controls and plain text output.
+
+From a Kanban4Agents checkout, try a disposable board.
 
 ```sh
 uv run --locked --extra tui python examples/viewer.py
 ```
 
 Select card 2 and press **Enter** to see why publishing depends on card 1. Press **Esc** to return, **Tab** to switch between table and Kanban layouts, and **q** to quit. The demo uses the bundled script to create four synthetic cards in a temporary directory. Once the dependencies are installed, it runs offline.
-
-To install the CLI with the viewer, run `uv tool install '.[tui]'` from that checkout. To install from GitHub instead, set `REVISION` to a published commit containing the viewer.
-
-```sh
-uv tool install "kanban4agents[tui] @ git+https://github.com/corachalabs/kanban4agents.git@${REVISION}"
-```
-
-Run `k4a view` in your project or `k4a --root "$PROJECT" view --all` to include delivered cards. See the [viewer guide](skills/kanban4agents/references/commands.md#terminal-viewer) for standalone setup, keyboard controls and plain text output.
 
 ## Choose a workflow for each card type
 
@@ -141,7 +163,7 @@ The skill interprets the type descriptions. The CLI can also classify from optio
 
 ## Set staleness thresholds
 
-The alpha.4 development checkout adds an observation policy. The pinned alpha.3 installations above predate this feature. Use `uv run --locked k4a` from the checkout to try it.
+This preview includes the alpha.4 observation policy. Upgrade all clients that share a board before enabling it. Earlier alpha.3 clients cannot read the new section.
 
 - Existing boards stay off until you opt in. Their history stays intact.
 - New boards use `observe` with 24 hours for inactivity and 72 hours without progress. Use `init --staleness off` to keep the previous configuration format.
@@ -265,6 +287,6 @@ index and working files untouched. For formatting failures run
 
 ### Installation checks
 
-To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. To test a public commit from this repository, use `uv run --locked python tests/check_install.py --git COMMIT`. The latter runs `uvx`, then installs and removes the tool in a temporary directory and checks that the board survives.
+To compare an installed tool with a standalone copy of the skill, run `uv run --locked python tests/check_install.py "$(uv tool dir --bin)/k4a"`. To test a public commit from this repository, use `uv run --locked python tests/check_install.py --git COMMIT`. The latter runs `uvx`, installs and removes the tool in a temporary directory, then reads the same board with the isolated script. It checks that a project pinned to Python 3.9 keeps its original files and gains no virtual environment or lockfile.
 
 Tests include simultaneous claims, idempotent retries, dependency cycles, handoffs, independent review, inherited profiles, mixed workflows, legacy boards and installing the skill into an unrelated directory. Provider tests use offline fixtures.
