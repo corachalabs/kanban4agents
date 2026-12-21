@@ -44,11 +44,11 @@ Paste this request into a **Codex chat** to install the skill from `main`.
 $skill-installer install skills/kanban4agents from corachalabs/kanban4agents
 ```
 
-To try the terminal viewer, append `at commit 1d9bb7a` to use the [same revision as the CLI examples](https://github.com/corachalabs/kanban4agents/commit/1d9bb7a781be59896594aef9b9a7e78fb4e1ccde).
+To match the CLI and its required board configuration, append `at commit 7150e84` to use the [same revision as the CLI examples](https://github.com/corachalabs/kanban4agents/commit/7150e84775cf3a21a736fd8ad0dbe0fd61df936c).
 
 Installing the skill leaves your projects untouched. Open the project you want to manage and ask Codex to preview its configuration.
 
-> Use $kanban4agents to preview a new board for this project with the software profile. Show me the proposed settings before writing anything.
+> Use $kanban4agents to preview a new SQLite board for this project with the software profile. Show me the proposed settings before writing anything.
 
 If the project already has a board, try this instead.
 
@@ -64,7 +64,7 @@ For an agent that supports local skills, copy the entire [kanban4agents director
 If you already use [Vercel's skills CLI](https://github.com/vercel-labs/skills/blob/v1.11.0/docs/commands.md), run this from the target project with Node.js and npx available.
 
 ```sh
-npx skills@1.11.0 add corachalabs/kanban4agents@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde --skill kanban4agents --agent codex
+npx skills@1.11.0 add corachalabs/kanban4agents@7150e84775cf3a21a736fd8ad0dbe0fd61df936c --skill kanban4agents --agent codex
 ```
 
 This installs the skill for Codex in the current project. Use `--list` to inspect the available skills before installing. Only this optional installer needs Node.js.
@@ -76,7 +76,7 @@ This installs the skill for Codex in the current project. Use `--list` to inspec
 With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, run this once from any directory. uv creates a [dedicated tool environment](https://docs.astral.sh/uv/concepts/tools/) and can download Python 3.15 if needed. Add `--no-python-downloads` to use an existing interpreter only.
 
 ```sh
-uv tool install --python 3.15 git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde
+uv tool install --python 3.15 git+https://github.com/corachalabs/kanban4agents.git@7150e84775cf3a21a736fd8ad0dbe0fd61df936c
 k4a --help
 ```
 
@@ -85,7 +85,7 @@ For interactive browsing, use the [installation with Textual](#browse-a-board-in
 To try it once without installing the command permanently, use
 
 ```sh
-uvx --python 3.15 --from git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde k4a --help
+uvx --python 3.15 --from git+https://github.com/corachalabs/kanban4agents.git@7150e84775cf3a21a736fd8ad0dbe0fd61df936c k4a --help
 ```
 
 To upgrade, repeat the install command with `--reinstall` and the new revision after `@`. Run `uv tool uninstall kanban4agents` to remove the command. Your project configuration and board stay in the project directory.
@@ -97,7 +97,7 @@ Suppose Atlas requires Python 3.9 and pins older libraries. Leave its virtual en
 ```sh
 python --version              # The application still uses Python 3.9
 uv tool list --show-python    # Kanban4Agents uses Python 3.15
-k4a init --name "Atlas" --profile software
+k4a init --name "Atlas" --backend sqlite --profile software
 ```
 
 `init` previews the configuration. Review it, then repeat the command with `--apply TOKEN`, replacing `TOKEN` with the returned value. Skip initialization if Atlas already has a board.
@@ -127,7 +127,7 @@ To preview a board in another project, set `PROJECT` to an existing directory. I
 ```sh
 SKILL="$PWD/skills/kanban4agents"
 PROJECT="/path/to/your/project"
-python3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --profile software
+python3.15 "$SKILL/scripts/kanban.py" --root "$PROJECT" init --name "Atlas" --backend sqlite --profile software
 ```
 
 Review the proposed TOML. To write `.kanban4agents.toml`, repeat the same command with `--apply TOKEN` using the returned token. Once configured, you can inspect the board and ask for the next available task.
@@ -150,7 +150,7 @@ uv run --no-project --isolated --python 3.15 "$SKILL/scripts/kanban.py" --root "
 Install the optional `tui` extra to keep Textual in the tool's environment. This command also upgrades a core-only installation.
 
 ```sh
-uv tool install --python 3.15 --reinstall "kanban4agents[tui] @ git+https://github.com/corachalabs/kanban4agents.git@1d9bb7a781be59896594aef9b9a7e78fb4e1ccde"
+uv tool install --python 3.15 --reinstall "kanban4agents[tui] @ git+https://github.com/corachalabs/kanban4agents.git@7150e84775cf3a21a736fd8ad0dbe0fd61df936c"
 ```
 
 Run `k4a view` in your project or `k4a --root "$PROJECT" view --all` to include delivered cards. See the [viewer guide](skills/kanban4agents/references/commands.md#terminal-viewer) for standalone setup, keyboard controls and plain text output.
@@ -189,10 +189,10 @@ The skill interprets the type descriptions. The CLI can also classify from optio
 
 ## Set staleness thresholds
 
-This preview includes the alpha.4 observation policy. Upgrade all clients that share a board before enabling it. Earlier alpha.3 clients cannot read the new section.
+This preview includes the alpha.4 observation policy.
 
 - Existing boards stay off until you opt in. Their history stays intact.
-- New boards use `observe` with 24 hours for inactivity and 72 hours without progress. Use `init --staleness off` to keep the previous configuration format.
+- New boards use `observe` with 24 hours for inactivity and 72 hours without progress. Add `--staleness off` to the initialization command to disable observation.
 - Run `profiles --card 1` on a configured project to inspect the effective thresholds for card 1. This reads the policy only. Health reports, reminders and recovery are separate work.
 
 See the [staleness policy](skills/kanban4agents/references/commands.md#staleness-policy) for inheritance, examples and compatibility.
@@ -203,16 +203,29 @@ Run `k4a capabilities` in a configured project to see which board owns
 the cards and which operations the current client can perform. The command
 does not create a database, contact a provider or change an assignment.
 
-Existing projects continue to use SQLite, including projects with
-`provider = "github"` or `provider = "gitlab"` for issue lookups.
-The optional [board settings](skills/kanban4agents/references/commands.md#board-selection-and-capabilities)
-let you select a GitHub Project or GitLab board explicitly. This preview
-recognizes remote boards and reports their operations as unsupported.
-Keep using the provider directly until its adapter is available.
+Every project needs an explicit `[board]` section. For a new board choose
+`--backend sqlite`, `--backend github` or `--backend gitlab` during `init`.
+`project.provider` controls individual issue lookups independently.
+
+**Upgrading an existing local preview board?** Confirm that the project
+uses SQLite, then add these lines to `.kanban4agents.toml`.
+
+```toml
+[board]
+backend = "sqlite"
+```
+
+Keep the database and history in place. Preview pending changes again.
+If the intended source is unclear, stop and check the
+[board settings](skills/kanban4agents/references/commands.md#board-selection-and-capabilities).
+
+This repository selects the [Kanban4Agents GitHub Project](https://github.com/orgs/corachalabs/projects/1).
+The current preview recognizes remote boards and reports their operations
+as unsupported. Use GitHub or GitLab directly until their adapters are available.
 
 ## Boundaries of this preview
 
-- SQLite is the default. Processes sharing one local board serialize updates. Separate clones and hosts do not synchronize. Selecting a remote board leaves any existing SQLite data in place and disables local board operations.
+- Processes sharing one SQLite board serialize updates. Separate clones and hosts do not synchronize. Selecting a remote board leaves existing SQLite data in place. Missing settings and unavailable remote boards never trigger a local fallback.
 - Mutations require the matching preview token. A conflicting change invalidates pending previews. Repeating an applied request with its original token returns the current card and the original snapshot.
 - Human, AI and automation aliases identify participants by convention. The tool checks the presence of evidence and recorded ownership. People remain responsible for verifying identity, permission and evidence.
 - The optional GitHub and GitLab adapters read individual issues with an authenticated `gh` or `glab` client. Local delivery never closes an external issue. The tool does not launch agents, queues or deployments.
