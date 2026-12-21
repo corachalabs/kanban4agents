@@ -3,9 +3,10 @@
 import json
 import os
 import re
-import subprocess
 from datetime import datetime
 from urllib.parse import quote
+
+lazy import subprocess
 
 
 def validate_repository(provider: str, repository: str) -> None:
