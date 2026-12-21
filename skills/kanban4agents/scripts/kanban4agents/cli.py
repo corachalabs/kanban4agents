@@ -21,40 +21,44 @@ class Once(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
-def parser():  # ruff: ignore[PLR0915] Existing complexity tracked in #62
-    cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    cli.add_argument(
-        "--root", type=Path, default=Path.cwd(), help="Project directory (default: cwd)"
+def _add_command(commands, name, help_text, *, card=False) -> argparse.ArgumentParser:
+    cmd = commands.add_parser(
+        name,
+        help=help_text,
+        description=help_text,
+        allow_abbrev=False,
+        argument_default=argparse.SUPPRESS,
     )
-    commands = cli.add_subparsers(dest="op", required=True)
+    if card:
+        cmd.add_argument("id", type=int)
+    return cmd
 
-    def command(name, help_text, *, card=False, write=False):
-        cmd = commands.add_parser(
-            name,
-            help=help_text,
-            description=help_text,
-            allow_abbrev=False,
-            argument_default=argparse.SUPPRESS,
+
+def _add_change_options(cmd: argparse.ArgumentParser, *, require_actor=True) -> None:
+    if require_actor:
+        cmd.add_argument(
+            "--actor",
+            required=True,
+            action=Once,
+            help="human:NAME, ai:NAME or bot:NAME",
         )
-        if card:
-            cmd.add_argument("id", type=int)
-        if write:
-            if name != "init":
-                cmd.add_argument(
-                    "--actor",
-                    required=True,
-                    action=Once,
-                    help="human:NAME, ai:NAME or bot:NAME",
-                )
-            cmd.add_argument(
-                "--apply",
-                metavar="TOKEN",
-                action=Once,
-                help="Apply a previously previewed change",
-            )
-        return cmd
+    cmd.add_argument(
+        "--apply",
+        metavar="TOKEN",
+        action=Once,
+        help="Apply a previously previewed change",
+    )
 
-    init = command("init", "Prepare a project configuration", write=True)
+
+def _add_card_change(commands, name, help_text) -> argparse.ArgumentParser:
+    cmd = _add_command(commands, name, help_text, card=True)
+    _add_change_options(cmd)
+    return cmd
+
+
+def _add_init_command(commands) -> None:
+    init = _add_command(commands, "init", "Prepare a project configuration")
+    _add_change_options(init, require_actor=False)
     init.add_argument("--name", required=True)
     init.add_argument("--profile", choices=PROFILES, default="minimal")
     init.add_argument(
@@ -67,14 +71,19 @@ def parser():  # ruff: ignore[PLR0915] Existing complexity tracked in #62
         action=Once,
         help="Observe by default. Choose off for an alpha.3-compatible configuration",
     )
-    command("board", "List cards in priority order").add_argument(
-        "--all", action="store_true"
+
+
+def _add_read_commands(commands) -> None:
+    listing = _add_command(commands, "board", "List cards in priority order")
+    listing.add_argument("--all", action="store_true")
+    view = _add_command(
+        commands, "view", "Browse cards in the terminal or print a plain snapshot"
     )
-    view = command("view", "Browse cards in the terminal or print a plain snapshot")
     # Older argparse versions try to parse SUPPRESS as an integer here.
     view.add_argument("id", type=int, nargs="?", default=None, help="Open a local card")
     view.add_argument("--all", action="store_true", help="Include delivered cards")
-    policies = command(
+    policies = _add_command(
+        commands,
         "profiles",
         "List the default and each configured card type with its effective rules",
     )
@@ -85,10 +94,18 @@ def parser():  # ruff: ignore[PLR0915] Existing complexity tracked in #62
         metavar="ID",
         help="Inspect the effective staleness policy for an existing card",
     )
-    command("show", "Read one card and its history", card=True)
-    command("next", "Suggest the highest-priority unowned card without blockers")
-    command("issue", "Read one external issue by provider number", card=True)
-    new = command("create", "Propose a new card", write=True)
+    _add_command(commands, "show", "Read one card and its history", card=True)
+    _add_command(
+        commands, "next", "Suggest the highest-priority unowned card without blockers"
+    )
+    _add_command(
+        commands, "issue", "Read one external issue by provider number", card=True
+    )
+
+
+def _add_planning_commands(commands) -> None:
+    new = _add_command(commands, "create", "Propose a new card")
+    _add_change_options(new)
     new.add_argument("title")
     new.add_argument(
         "--type", action=Once, help="Declared type for explicit or legacy routing"
@@ -125,8 +142,8 @@ def parser():  # ruff: ignore[PLR0915] Existing complexity tracked in #62
     new.add_argument(
         "--issue", type=int, help="Link a provider issue number without fetching it"
     )
-    plan = command(
-        "plan", "Revise priority, next action or dependencies", card=True, write=True
+    plan = _add_card_change(
+        commands, "plan", "Revise priority, next action or dependencies"
     )
     plan.add_argument("--next")
     for cmd in (new, plan):
@@ -138,30 +155,46 @@ def parser():  # ruff: ignore[PLR0915] Existing complexity tracked in #62
             help="Full list of prerequisite card IDs",
         )
     plan.add_argument("--clear-dependencies", action="store_true")
-    command("claim", "Take ownership of an available card", card=True, write=True)
-    move = command(
-        "move", "Advance one stage or return to an earlier one", card=True, write=True
+
+
+def _add_workflow_commands(commands) -> None:
+    _add_card_change(commands, "claim", "Take ownership of an available card")
+    move = _add_card_change(
+        commands, "move", "Advance one stage or return to an earlier one"
     )
     move.add_argument("stage")
     move.add_argument("--next")
-    handoff = command(
-        "handoff", "Transfer ownership with a next action", card=True, write=True
+    handoff = _add_card_change(
+        commands, "handoff", "Transfer ownership with a next action"
     )
     handoff.add_argument("--to", required=True)
     handoff.add_argument("--next", required=True)
-    block = command(
-        "block", "Record an obstacle without losing the stage", card=True, write=True
+    block = _add_card_change(
+        commands, "block", "Record an obstacle without losing the stage"
     )
     block.add_argument("--reason", required=True)
     block.add_argument("--until", required=True)
-    clear = command("unblock", "Resolve an explicit obstacle", card=True, write=True)
+    clear = _add_card_change(commands, "unblock", "Resolve an explicit obstacle")
     clear.add_argument("--reason", required=True)
-    proof = command(
-        "prove", "Record evidence for one criterion or gate", card=True, write=True
+    proof = _add_card_change(
+        commands, "prove", "Record evidence for one criterion or gate"
     )
     proof.add_argument("key", help="A1, A2, gate:tests, ...")
     proof.add_argument("proof", help="Verifiable result and reference")
-    command("deliver", "Check completion and record Delivered", card=True, write=True)
+    _add_card_change(commands, "deliver", "Check completion and record Delivered")
+
+
+def parser() -> argparse.ArgumentParser:
+    """Build the CLI with commands in help display order."""
+    cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    cli.add_argument(
+        "--root", type=Path, default=Path.cwd(), help="Project directory (default: cwd)"
+    )
+    commands = cli.add_subparsers(dest="op", required=True)
+    _add_init_command(commands)
+    _add_read_commands(commands)
+    _add_planning_commands(commands)
+    _add_workflow_commands(commands)
     return cli
 
 

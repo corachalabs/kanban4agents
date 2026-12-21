@@ -181,7 +181,7 @@ See the [staleness policy](skills/kanban4agents/references/commands.md#staleness
 
 ## Develop and verify
 
-Follow the [Coracha Labs Python decision](https://github.com/corachalabs/corachalabs.github.io/blob/ec8af226d10cdfd029afb742da38478cad94f54d/docs/decisions/python-style.md)
+Follow the [Coracha Labs Python decision](https://github.com/corachalabs/corachalabs.github.io/blob/149c7cd64277e5367399e8fb4f959a880415c985/docs/decisions/python-style.md)
 and the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html).
 Search for existing behavior before adding another implementation. Prefer a
 private module helper unless a closure needs to remember a local value and
@@ -214,8 +214,13 @@ uv run --locked jscpd --baseline .jscpd-baseline.json --fail-on-new-clones --new
 
 jscpd compares Python files, including examples, tests and stubs, starting at
 45 tokens and five lines. Resolve new copies before merging. [Issue #62](https://github.com/corachalabs/kanban4agents/issues/62)
-tracks the five matches from `ed981a6` and the eight existing functions
-with narrow Ruff complexity exceptions. To inspect all matches, run
+tracks the five matches from `ed981a6` and the seven functions with
+Ruff complexity exceptions. When changing one of these functions, run
+`uv run --locked ruff check --ignore-noqa <file>` on the merge base and
+the proposed revision with the same Ruff version and settings. Report each
+affected metric in the PR and fix any increase before merging.
+
+To inspect all duplicate matches, run
 `uv run --locked jscpd .`. After removing a copy, run
 `uv run --locked jscpd --baseline .jscpd-baseline.json --update-baseline .`
 and review the diff. Keep only the remaining historical fingerprints.
