@@ -28,3 +28,17 @@ These rules govern contributions to this repository. The
 [AGPL-3.0-only license](LICENSE) governs the software. See the Coracha Labs
 [contribution policy](https://github.com/corachalabs/corachalabs.github.io/blob/fadfdc64f61aa2bbe414510e3aa4e4d59e318f2a/docs/decisions/contributions.md)
 and [licensing decision](https://github.com/corachalabs/corachalabs.github.io/blob/fadfdc64f61aa2bbe414510e3aa4e4d59e318f2a/docs/decisions/licensing.md).
+
+## Boy Scout Rule
+
+Before committing, people and agents must consider whether a small
+improvement would help the next reader of the code or tests they touch.
+Use your judgment. Include it only if it fits the agreed issue, preserves
+behavior and is easy to verify. If it makes the PR harder to review,
+leave it out.
+
+For example, when extending `k4a show`, you might extract the code that
+reads a card's history. Check that existing calls return the same data
+and leave the board unchanged. Explain the extraction in the PR if it
+helps the reviewer. Leave a redesign of the other commands for a separate
+issue.
