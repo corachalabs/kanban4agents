@@ -11,7 +11,8 @@ sys.path.insert(
 from kanban4agents import staleness
 from kanban4agents.profiles import parse, render
 
-PROJECT = 'project.name = "Atlas"\n'
+PROJECT = 'project.name = "Atlas"\nboard.backend = "sqlite"\n'
+SQLITE = {"backend": "sqlite"}
 OBSERVE = PROJECT + 'staleness.mode = "observe"\n'
 
 
@@ -24,7 +25,7 @@ def policy(config, profile="minimal", stage="Doing", owner=None):
 class PolicyTests(unittest.TestCase):
     def test_only_new_boards_default_to_observe(self):
         self.assertEqual(
-            policy(parse(render("Atlas"))),
+            policy(parse(render({"name": "Atlas"}, SQLITE))),
             {
                 "mode": "observe",
                 "idle_after_seconds": 86400,
@@ -33,12 +34,14 @@ class PolicyTests(unittest.TestCase):
         )
         for source in (
             PROJECT,
-            render("Atlas", staleness="off"),
+            render({"name": "Atlas"}, SQLITE, staleness="off"),
             PROJECT + 'staleness.mode="off"\nstaleness.actors.ai.idle_after="1s"',
         ):
-            self.assertEqual(policy(parse(source), owner="ai:alex"), {"mode": "off"})
+            config = parse(source)
+            self.assertEqual(config["board"], {"backend": "sqlite"})
+            self.assertEqual(policy(config, owner="ai:alex"), {"mode": "off"})
         with self.assertRaisesRegex(ValueError, "Unsupported"):
-            render("Atlas", staleness="recover")
+            render({"name": "Atlas"}, SQLITE, staleness="recover")
 
     def test_precedence_is_per_field_and_uses_saved_profile(self):
         config = parse(

@@ -2,6 +2,9 @@
 name = "Atlas"
 profile = "software"
 
+[board]
+backend = "sqlite"
+
 [classification]
 mode = "automatic"
 fallback = "production"

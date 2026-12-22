@@ -29,6 +29,9 @@ class RoutingCLITests(unittest.TestCase):
 [project]
 name = "Atlas"
 
+[board]
+backend = "sqlite"
+
 [profiles.hotfix]
 extends = "production"
 stages = ["Backlog", "Doing", "Release"]

@@ -32,7 +32,7 @@ class BoardTests(unittest.TestCase):
         return receipt.get("card", receipt)
 
     def init(self, profile="minimal"):
-        self.apply("init", name="Example", profile=profile)
+        self.apply("init", name="Example", backend="sqlite", profile=profile)
 
     def create(self, title="Sort dates", **kwargs):
         return self.apply(
@@ -51,7 +51,7 @@ class BoardTests(unittest.TestCase):
         return self.act("prove", key=key, proof=proof, actor=actor)
 
     def test_preview_has_no_files_and_rejects_mismatched_application(self):
-        init = dict(op="init", name="Example")
+        init = dict(op="init", name="Example", backend="sqlite")
         token = board.run(self.root, init)["token"]
         self.assertEqual(list(self.root.iterdir()), [])
         with self.assertRaises(ValueError):
@@ -200,7 +200,7 @@ class BoardTests(unittest.TestCase):
     def test_configuration_changes_cannot_waive_delivery_policy(self):
         self.init("software")
         self.create()
-        self.cfg.write_text('[project]\nname="Example"\n')
+        self.cfg.write_text('[project]\nname="Example"\n[board]\nbackend="sqlite"\n')
         with self.assertRaisesRegex(ValueError, "Configuration"):
             self.act("claim")
 
@@ -264,9 +264,12 @@ article = "published"
             self.act("plan", type="other", next="Switch type")
 
     def test_upgrade_legacy_snapshot_without_rerouting_or_rewriting_history(self):
-        # A pre-routing board has no staleness table in its original digest.
-        self.cfg.write_text('[project]\nname="Example"\nprofile="software"\n')
+        # A pre-routing board predates both [board] and [staleness].
+        self.cfg.write_text(
+            '[project]\nname="Example"\nprofile="software"\n[board]\nbackend="sqlite"\n'
+        )
         base = self.run_request("board")["project"]
+        del base["board"]
         # A pre-routing events row has only the board digest and a plain card snapshot.
         legacy = dict(
             id=1,
@@ -329,6 +332,8 @@ name = "Studio"
 profile = "custom"
 provider = "gitlab"
 repository = "group/desk"
+[board]
+backend = "sqlite"
 [workflow]
 stages = ["Ideas", "Working"]
 priorities = ["Urgent", "Later"]
@@ -380,7 +385,8 @@ required = ["field check"]
 
     def test_review_alias_and_changes_to_acceptance(self):
         self.cfg.write_text(
-            '[project]\nname="Example"\n[delivery]\nrequired=["Ｒeview","tests"]\n'
+            '[project]\nname="Example"\n[board]\nbackend="sqlite"\n'
+            '[delivery]\nrequired=["Ｒeview","tests"]\n'
         )
         self.create()
         self.act("claim")

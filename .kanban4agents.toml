@@ -4,6 +4,11 @@ profile = "open-source"
 provider = "github"
 repository = "corachalabs/kanban4agents"
 
+[board]
+backend = "github"
+repository = "corachalabs/kanban4agents"
+board_id = "PVT_kwDOFg5TiM4BwP8H"
+
 [workflow]
 stages = ["Backlog", "Ready", "Doing", "Review", "Testing"]
 priorities = ["P0", "P1", "P2", "P3"]

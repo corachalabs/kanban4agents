@@ -16,7 +16,6 @@ def _mode(value):
 
 
 def render(mode):
-    # Opting out also keeps the generated TOML readable by alpha.3.
     if _mode(mode) == "off":
         return ""
     fields = [f'{key} = "{value}"' for key, value in DEFAULTS.items()]

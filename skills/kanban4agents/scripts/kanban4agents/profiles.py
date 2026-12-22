@@ -7,6 +7,8 @@ from graphlib import CycleError, TopologicalSorter
 
 from . import staleness as staleness_policy
 
+lazy from . import authority
+
 _BASE = ["Backlog", "Ready", "Doing"]
 _DEV = _BASE + ["Review", "Testing"]
 _SHIPPING = ["tests", "review", "integration", "documentation"]
@@ -236,11 +238,11 @@ def _classification(data, config, resolved):  # ruff: ignore[C901, PLR0912] Exis
     config["types"] = types
 
 
-def _normalize(data):  # ruff: ignore[C901, PLR0912] Existing complexity tracked in #62
+def _validate_sections(data: dict) -> None:
     if (
         data.keys()
         - _KEYS.keys()
-        - {"profiles", "routing", "classification", "types", "staleness"}
+        - {"board", "profiles", "routing", "classification", "types", "staleness"}
     ):
         raise ValueError("Unknown configuration section")
     for section, keys in _KEYS.items():
@@ -250,6 +252,24 @@ def _normalize(data):  # ruff: ignore[C901, PLR0912] Existing complexity tracked
                 f"Expected a [{section}] table with keys from {sorted(keys)}"
             )
 
+
+def _issue_source(project: dict) -> tuple[str, str]:
+    provider = project.get("provider", "local")
+    repository = project.get("repository", "")
+    if provider not in ("local", "github", "gitlab") or not isinstance(repository, str):
+        raise ValueError("Expected a supported provider and a string repository")
+    if provider == "local":
+        if repository:
+            raise ValueError("Omit project.repository for local boards")
+    else:
+        from .sources import validate_repository
+
+        validate_repository(provider, repository)
+    return provider, repository
+
+
+def _normalize(data: dict) -> dict:
+    _validate_sections(data)
     project = data.get("project", {})
     workflow = data.get("workflow", {})
     name = project.get("name")
@@ -262,18 +282,7 @@ def _normalize(data):  # ruff: ignore[C901, PLR0912] Existing complexity tracked
         raise ValueError("project.name must be a non-empty, single-line name")
     profile = project.get("profile", "minimal")
     resolved = _resolve(data, profile)
-
-    provider = project.get("provider", "local")
-    repository = project.get("repository", "")
-    if provider not in ("local", "github", "gitlab") or not isinstance(repository, str):
-        raise ValueError("Expected a supported provider and a string repository")
-    if provider == "local":
-        if repository:
-            raise ValueError("Omit project.repository for local boards")
-    else:
-        from .sources import validate_repository
-
-        validate_repository(provider, repository)
+    provider, repository = _issue_source(project)
 
     config = {
         "name": name,
@@ -283,6 +292,7 @@ def _normalize(data):  # ruff: ignore[C901, PLR0912] Existing complexity tracked
         **resolved[profile],
         "priorities": _labels("priorities", workflow.get("priorities", _PRIORITIES)),
     }
+    config["board"] = authority.settings(data.get("board"))
     if data.get("profiles"):
         config["profiles"] = {name: resolved[name] for name in data["profiles"]}
     if data.get("routing"):
@@ -305,25 +315,9 @@ def parse(text: str) -> dict:
     return _normalize(tomllib.loads(text))
 
 
-def render(
-    name: str,
-    profile: str = "minimal",
-    provider: str = "local",
-    repository: str = "",
-    *,
-    staleness: str = "observe",
-) -> str:
+def render(project: dict, board: dict, *, staleness: str = "observe") -> str:
     """Generate an editable configuration with explicit workflow and gate defaults."""
-    config = _normalize(
-        {
-            "project": {
-                "name": name,
-                "profile": profile,
-                "provider": provider,
-                "repository": repository,
-            }
-        }
-    )
+    config = _normalize({"project": project, "board": board})
     sections = []
     for section, keys in _KEYS.items():
         lines = [f"[{section}]"]
@@ -332,4 +326,8 @@ def render(
                 # Printable strings and lists of them share JSON and TOML syntax.
                 lines.append(f"{key} = {json.dumps(value, ensure_ascii=False)}")
         sections.append("\n".join(lines))
+    lines = ["[board]"]
+    for key, value in config["board"].items():
+        lines.append(f"{key} = {json.dumps(value, ensure_ascii=False)}")
+    sections.append("\n".join(lines))
     return "\n\n".join(sections) + "\n" + staleness_policy.render(staleness)

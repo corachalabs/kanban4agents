@@ -163,7 +163,15 @@ class InstallationCheck(unittest.TestCase):
             self.assertEqual(output, call(script, *args, error=error))
             return output
 
-        init = ("init", "--name", "Atlas", "--profile", "software")
+        init = (
+            "init",
+            "--name",
+            "Atlas",
+            "--backend",
+            "sqlite",
+            "--profile",
+            "software",
+        )
         plan = compare(*init)
         self.assertFalse(plan["applied"])
         self.assertCountEqual((path.name for path in project.iterdir()), LEGACY_FILES)

@@ -41,7 +41,15 @@ def demo(project):
 
     lead = ("--actor", "human:riley")
     worker = ("--actor", "ai:ember")
-    simulate("init", "--name", "Sample project", "--profile", "software")
+    simulate(
+        "init",
+        "--name",
+        "Sample project",
+        "--backend",
+        "sqlite",
+        "--profile",
+        "software",
+    )
     simulate(
         "create",
         "Sort quantities",
