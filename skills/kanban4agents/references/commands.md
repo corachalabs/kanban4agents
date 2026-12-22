@@ -183,6 +183,64 @@ Only `gate:review` has special independence rules. Its reviewer cannot be a curr
 
 An outstanding review already prevents delivery. If the owner explicitly blocked the card while waiting for an external decision, the owner first clears the blocker when the decision arrives. The reviewer can then record approval. Clearing a blocker never counts as proof.
 
+## Revision checks
+
+On a software board, add this setting to the existing `[delivery]` table
+before creating the card.
+
+```toml
+[delivery]
+revision_checks = ["tests"]
+```
+
+Choose gates required by at least one configured workflow. Each new card
+saves the matching gates in its own workflow. Review stays independent and
+cannot be selected. Existing cards keep their original text evidence rules.
+Upgrade all clients first. The first applied change with this setting pins
+the list on the board, so removing or changing it later fails.
+
+Suppose the owner of card 2 has verified the source and revision. Preview
+and apply each authorized change before the next step.
+
+```sh
+revision=732a1efb8355c82a460053f2f512224c933e17a1
+k4a target 2 --source code.example/team/atlas --revision "$revision" --actor ai:builder
+k4a check 2 gate:tests --source code.example/team/atlas --revision "$revision" \
+  --actor ai:builder --command pytest --at 2026-01-02T10:00:00Z \
+  --result passed --link https://ci.example/runs/24
+k4a show 2
+```
+
+Use the same stable source identifier across checkouts and the full immutable
+revision, such as a commit ID. Both are case-sensitive. Use `unknown` when
+the revision is unavailable. The owner updates `target` whenever the source
+or revision changes. This clears the previous review. Verify the target
+again before delivery. The CLI reads no local branch or remote provider.
+
+Supply only the executable name. Paths and argument strings are rejected
+before preview. The optional HTTPS link must omit credentials, query and
+fragment. Keep secrets out of every field, including link paths. The CLI
+records a report without executing the command, opening the link or
+authenticating the actor or result.
+
+`show` lists verdicts in `card.checks` and active reports in `card.reports`.
+Each source, gate and revision has one current report. A rerun needs a
+strictly later UTC time. Use seconds or up to six fractional digits with
+`Z` or `+00:00`. The history preserves earlier attempts and their recording
+times. A backward move or dependency edit clears active evidence.
+
+| Verdict | Meaning |
+| --- | --- |
+| `missing` | A known target has no report for this gate. |
+| `stale` | Reports cover other revisions or sources. |
+| `failed` | The current result for the target is `failed`. |
+| `unknown` | The revision is unknown, or the result is `ran` or `unknown`. Use `unknown` for inaccessible evidence. |
+| `passing` | The current result is `passed` for the exact target. |
+
+Only `passing` satisfies a revision check. A later report of `ran` records
+execution alone and blocks delivery until a pass is recorded. Use `prove`
+for acceptance criteria and the remaining gates.
+
 ## Card types and inheritance
 
 These settings can be added to a project TOML. Here an urgent fix keeps all production gates while shortening the path to release. A study requires a report and sources. A survey adds a drafting stage to that study workflow.

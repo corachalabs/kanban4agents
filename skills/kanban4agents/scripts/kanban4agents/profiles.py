@@ -23,7 +23,7 @@ _PRIORITIES = ["P0", "P1", "P2", "P3"]
 _KEYS = {
     "project": {"name", "profile", "provider", "repository"},
     "workflow": {"stages", "priorities"},
-    "delivery": {"required"},
+    "delivery": {"required", "revision_checks"},
 }
 
 
@@ -149,15 +149,35 @@ def card_policy(config, kind=None):
 
 
 def named_policy(config, name, kind=None):
-    if name == config["profile"]:
-        return {**project_policy(config), "type": kind}
-    policy = PROFILES[name] if name in PROFILES else config["profiles"][name]
-    return {
+    policy = config
+    if name != config["profile"]:
+        policy = PROFILES[name] if name in PROFILES else config["profiles"][name]
+    rules = {
         "type": kind,
         "profile": name,
         "stages": policy["stages"].copy(),
         "required": policy["required"].copy(),
     }
+    selected = {alias_for(g) for g in config.get("revision_checks", [])}
+    checks = [g for g in rules["required"] if alias_for(g) in selected]
+    if checks:
+        rules["revision_checks"] = checks
+    return rules
+
+
+def _revision_checks(data, config, resolved):
+    delivery = data.get("delivery", {})
+    if "revision_checks" not in delivery:
+        return
+    checks = _labels("revision_checks", delivery["revision_checks"])
+    profiles = {config["profile"], *config.get("routing", {}).values()}
+    if fallback := config.get("classification", {}).get("fallback"):
+        profiles.add(fallback)
+    available = {alias_for(g) for p in profiles for g in resolved[p]["required"]}
+    available.discard("review")
+    if any(alias_for(g) not in available for g in checks):
+        raise ValueError("Choose required gates other than review for revision_checks")
+    config["revision_checks"] = checks
 
 
 def _classification(data, config, resolved):  # ruff: ignore[C901, PLR0912] Existing complexity tracked in #62
@@ -289,6 +309,7 @@ def _normalize(data):  # ruff: ignore[C901, PLR0912] Existing complexity tracked
         config["routing"] = data["routing"].copy()
     if "classification" in data or "types" in data:
         _classification(data, config, resolved)
+    _revision_checks(data, config, resolved)
     if "staleness" in data:
         settings = staleness_policy.normalize(
             data["staleness"], data.get("profiles", {}), resolved, config

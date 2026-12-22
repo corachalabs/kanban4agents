@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import staleness
+from . import checks, staleness
 from .profiles import PROFILES
 
 lazy from . import board, viewer
@@ -157,6 +157,35 @@ def _add_planning_commands(commands) -> None:
     plan.add_argument("--clear-dependencies", action="store_true")
 
 
+def _add_check_commands(commands) -> None:
+    target = _add_card_change(commands, "target", "Set the revision to verify")
+    check = _add_card_change(
+        commands, "check", "Record a reported check result without running a command"
+    )
+    check.add_argument("key", help="A required revision check, such as gate:tests")
+    for cmd in (target, check):
+        cmd.add_argument(
+            "--source", required=True, action=Once, help="Stable source ID"
+        )
+        cmd.add_argument(
+            "--revision", required=True, action=Once, help="Exact revision or unknown"
+        )
+    check.add_argument(
+        "--command",
+        required=True,
+        action=Once,
+        help="Executable name without arguments",
+    )
+    check.add_argument(
+        "--at",
+        required=True,
+        action=Once,
+        help="UTC check time, e.g. 2026-01-02T03:04:05Z",
+    )
+    check.add_argument("--result", required=True, action=Once, choices=checks.RESULTS)
+    check.add_argument("--link", action=Once, help="HTTPS run or artifact link")
+
+
 def _add_workflow_commands(commands) -> None:
     _add_card_change(commands, "claim", "Take ownership of an available card")
     move = _add_card_change(
@@ -181,6 +210,7 @@ def _add_workflow_commands(commands) -> None:
     )
     proof.add_argument("key", help="A1, A2, gate:tests, ...")
     proof.add_argument("proof", help="Verifiable result and reference")
+    _add_check_commands(commands)
     _add_card_change(commands, "deliver", "Check completion and record Delivered")
 
 

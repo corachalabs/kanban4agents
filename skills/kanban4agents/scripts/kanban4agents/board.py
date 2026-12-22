@@ -72,7 +72,15 @@ def load(db, config):
     ).fetchone()
     if not last:
         return {}, None
-    if last["board"] not in (board_pin(config), digest(project_settings(config))):
+    # An existing board may opt in for new cards. The first write pins the
+    # added requirement, preventing older clients from waiving saved checks.
+    original = project_settings(config)
+    original.pop("revision_checks", None)
+    if last["board"] not in (
+        board_pin(config),
+        board_pin(original),
+        digest(original),
+    ):
         raise ValueError(
             "Configuration differs from the original board. Restore its settings"
         )
