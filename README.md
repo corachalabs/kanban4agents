@@ -194,6 +194,7 @@ This preview includes the alpha.4 observation policy. Upgrade all clients that s
 - Existing boards stay off until you opt in. Their history stays intact.
 - New boards use `observe` with 24 hours for inactivity and 72 hours without progress. Use `init --staleness off` to keep the previous configuration format.
 - Run `profiles --card 1` on a configured project to inspect the effective thresholds for card 1. This reads the policy only. Health reports, reminders and recovery are separate work.
+- Use `show 1 --clocks-at 2026-04-02T18:00:00Z` to [inspect activity and progress](skills/kanban4agents/references/commands.md#inspect-card-clocks) at a supplied time. This reads committed history and leaves the board unchanged.
 
 See the [staleness policy](skills/kanban4agents/references/commands.md#staleness-policy) for inheritance, examples and compatibility.
 

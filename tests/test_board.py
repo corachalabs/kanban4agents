@@ -307,6 +307,14 @@ article = "published"
         card = self.run_request("show", id=1)["card"]
         self.assertEqual(path.read_bytes(), before)
         self.assertEqual(card["profile"], "software")
+        observed = self.run_request("show", id=1, clocks_at="2026-01-02T00:00:00Z")
+        clocks = observed["clocks"]
+        self.assertEqual(clocks["coverage"], "partial")
+        self.assertEqual(clocks["issues"], ["invalid_timestamp"])
+        self.assertIsNone(clocks["stage_entered_at"])
+        self.assertIsNone(clocks["last_progress_at"])
+        self.assertIsNone(clocks["last_activity_at"])
+        self.assertEqual(path.read_bytes(), before)
         self.assertEqual(self.create("New")["profile"], "minimal")
         self.prove("A1")
         with self.assertRaisesRegex(ValueError, "gate:review"):

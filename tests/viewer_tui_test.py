@@ -50,9 +50,12 @@ def test_table_kanban_details_and_read_only_refresh(project):
     preview = board.run(project, request)
     data = project / ".kanban4agents" / "board.sqlite3"
     before = data.read_bytes()
+    query = {"op": "show", "id": 1, "clocks_at": "2100-01-01T00:00:00Z"}
+    clocks = board.run(project, query)["clocks"]
 
     asyncio.run(_browse_board(project))
 
+    assert board.run(project, query)["clocks"] == clocks
     assert before == data.read_bytes()
     assert board.run(project, request, preview["token"])["applied"]
 
