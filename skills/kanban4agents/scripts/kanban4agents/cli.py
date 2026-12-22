@@ -94,7 +94,13 @@ def _add_read_commands(commands) -> None:
         metavar="ID",
         help="Inspect the effective staleness policy for an existing card",
     )
-    _add_command(commands, "show", "Read one card and its history", card=True)
+    show = _add_command(commands, "show", "Read one card and its history", card=True)
+    show.add_argument(
+        "--clocks-at",
+        action=Once,
+        metavar="TIMESTAMP",
+        help="Replay card clocks at an ISO 8601 timestamp with a UTC offset",
+    )
     _add_command(
         commands, "next", "Suggest the highest-priority unowned card without blockers"
     )

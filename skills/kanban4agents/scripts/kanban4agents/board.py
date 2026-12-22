@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 
 from . import classification, profiles, sources, staleness, workflow
 
+lazy from . import clocks
+
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -88,6 +90,37 @@ def load(db, config):
     return {c["id"]: c for c in cards}, last["token"]
 
 
+def _show(db, cards, request):
+    card = workflow.lookup(cards, request["id"])
+    rows = db.execute(
+        "SELECT seq, recorded, request, token, snapshot FROM events WHERE number=? ORDER BY seq",
+        (card["id"],),
+    )
+    history = []
+    events = []
+    for row in rows:
+        event = dict(row, request=json.loads(row["request"]))
+        raw = event.pop("snapshot")
+        created = event["request"]["op"] == "create"
+        if created or "clocks_at" in request:
+            snapshot = json.loads(raw)
+            if created and (decision := snapshot.get("classification")):
+                event["classification"] = decision
+            if "clocks_at" in request:
+                events.append(clocks.committed(event, snapshot, card["stages"]))
+        history.append(event)
+    result = {"card": workflow.view(card, cards), "history": history}
+    if "clocks_at" in request:
+        result["clocks"] = clocks.replay(
+            events,
+            source="local",
+            coverage="complete",
+            observed_at=request["clocks_at"],
+            evaluated_at=request["clocks_at"],
+        )
+    return result
+
+
 def read(db, cards, config, request):
     op = request["op"]
     if op == "profiles":
@@ -102,21 +135,7 @@ def read(db, cards, config, request):
             }
         return classification.describe(config)
     if op == "show":
-        card = workflow.lookup(cards, request["id"])
-        rows = db.execute(
-            "SELECT seq, recorded, request, token, snapshot FROM events WHERE number=? ORDER BY seq",
-            (card["id"],),
-        )
-        history = []
-        for row in rows:
-            event = dict(row, request=json.loads(row["request"]))
-            snapshot = event.pop("snapshot")
-            if event["request"]["op"] == "create":
-                decision = json.loads(snapshot).get("classification")
-                if decision:
-                    event["classification"] = decision
-            history.append(event)
-        return {"card": workflow.view(card, cards), "history": history}
+        return _show(db, cards, request)
     items = [
         workflow.view(c, cards)
         for c in workflow.ordered(cards, config)

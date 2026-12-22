@@ -94,8 +94,9 @@ stalled_after = "72h"
 The project sets the mode. Use `off` to disable observation while keeping
 the overrides, or remove all staleness tables to restore alpha.3 compatibility.
 The CLI rejects unsupported modes, including `remind`, `escalate` and `recover`.
-This version resolves thresholds only. It never schedules a check, sends a
-message, changes the card's stage or releases its owner.
+This version resolves thresholds and can replay card history on request.
+It never schedules a check, sends a message, changes the card's stage or
+releases its owner.
 
 ### Override individual thresholds
 
@@ -151,6 +152,42 @@ a supplied instant separate from the UTC times on committed events.
 Policy edits leave saved workflows, gates and event history intact. If the
 effective configuration changes, preview pending writes again. Repeating
 an already committed request with its original token remains safe.
+
+### Inspect card clocks
+
+Run `k4a show 1 --clocks-at 2026-04-02T18:00:00Z` with an ISO 8601 timestamp
+that includes a UTC offset. The optional `clocks` object records the supplied
+instant as both `observed_at` and `evaluated_at` for the local board. The command
+reads the entire current history in commit order, even with observation off.
+It never restores an earlier version of the card. Plain `show` keeps its
+original output.
+
+| Field | When the clock changes |
+| --- | --- |
+| `last_activity_at` | Creation or a committed card change, including a claim, handoff, plan edit, blocker or regression. |
+| `last_progress_at` | A forward move in the saved workflow, a proof satisfying a missing key or delivery. Replacing an existing proof leaves this time unchanged. |
+| `stage_entered_at` | Creation or a change of stage in either direction. A delivered card has no current stage. |
+| `last_heartbeat_at` | An explicit heartbeat only. The local board currently records none. |
+
+For example, after a move to Review at 09:00, a new proof at 10:00 and
+a handoff at 11:00, the stage began at 09:00, progress occurred at 10:00
+and activity occurred at 11:00. Reminders, previews, retries of committed
+requests and reads leave all four clocks unchanged.
+
+Times are UTC. A `null` timestamp means the time is unknown or inapplicable.
+Check `coverage` and `issues` before drawing conclusions. A history starting
+after creation is `partial`. With `missing` history all four clocks are unknown.
+An event without a valid offset timestamp (`invalid_timestamp`), after the
+observation (`future_timestamp`) or earlier than a preceding trusted event
+(`clock_skew`) leaves the affected clocks unknown. Replay still applies its
+state changes so a repeated proof cannot appear new.
+
+Offline provider fixtures use the same rules. They supply the source,
+observation time, history coverage and ordered changes. A native
+reassignment counts as activity. A tracker update timestamp,
+a fresh checkout, opening the viewer, reading a Portfolio, scanning sessions
+or receiving a chat message supplies no card event. The CLI uses local
+history only, even when a card links to an issue.
 
 ## Interruptions and dependencies
 
