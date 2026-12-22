@@ -3,7 +3,7 @@
 from copy import deepcopy
 import re
 
-from . import classification
+from . import checks, classification
 from .profiles import alias_for, text
 
 
@@ -27,14 +27,31 @@ def outstanding(card, cards):
     return [n for n in card["depends_on"] if lookup(cards, n)["outcome"] != "Delivered"]
 
 
-def missing(card):
+def _required(card):
     keys = [f"A{i}" for i in range(1, len(card["acceptance"]) + 1)]
     keys.extend("gate:" + gate for gate in card["required"])
-    return [key for key in keys if key not in card["evidence"]]
+    return keys
+
+
+def _missing(card, verdicts):
+    satisfied = card["evidence"].keys() - verdicts.keys()
+    satisfied.update(key for key, status in verdicts.items() if status == "passing")
+    return [key for key in _required(card) if key not in satisfied]
+
+
+def missing(card: dict) -> list[str]:
+    """Require a passing report for every revision gate, even with text evidence."""
+    return _missing(card, checks.verdicts(card))
 
 
 def view(card, cards):
-    return dict(card, waiting_for=outstanding(card, cards), missing=missing(card))
+    verdicts = checks.verdicts(card)
+    result = dict(
+        card, waiting_for=outstanding(card, cards), missing=_missing(card, verdicts)
+    )
+    if verdicts:
+        result["checks"] = verdicts
+    return result
 
 
 def ordered(cards, config):
@@ -94,6 +111,32 @@ def new_card(cards, config, change):
     }
 
 
+def _invalidate_evidence(card):
+    card["evidence"].clear()
+    card.pop("reports", None)
+
+
+def _invalidate_review(card):
+    for gate in card["required"]:
+        if alias_for(gate) == "review":
+            card["evidence"].pop("gate:" + gate, None)
+
+
+def _prove(card, change):
+    key = change["key"]
+    if key not in _required(card):
+        raise ValueError(f"Unknown evidence key {key}")
+    if key in checks.keys(card):
+        raise ValueError(f"Use check for revision evidence on {key}")
+    card["evidence"][key] = {
+        "actor": change["actor"],
+        "proof": text(change["proof"], "Proof"),
+    }
+    # Release receipts may arrive after review without invalidating the decision.
+    if key.startswith("A"):
+        _invalidate_review(card)
+
+
 def transition(cards, config, change):  # ruff: ignore[C901, PLR0912, PLR0915] Existing complexity tracked in #62
     actor = identity(change["actor"])
     op = change["op"]
@@ -127,7 +170,9 @@ def transition(cards, config, change):  # ruff: ignore[C901, PLR0912, PLR0915] E
         raise ValueError("Claim the card first")
 
     waiting = outstanding(card, cards)
-    if op in ("claim", "move", "prove", "deliver") and (waiting or card["blocker"]):
+    if op in ("claim", "move", "prove", "target", "check", "deliver") and (
+        waiting or card["blocker"]
+    ):
         raise ValueError(
             f"Blocked. Check the blocker and pending dependencies {waiting}"
         )
@@ -158,7 +203,7 @@ def transition(cards, config, change):  # ruff: ignore[C901, PLR0912, PLR0915] E
             deps = validate_dependencies(card["id"], change["depends_on"], cards)
             if deps != card["depends_on"]:
                 card["depends_on"] = deps
-                card["evidence"].clear()
+                _invalidate_evidence(card)
     elif op == "block":
         card["blocker"] = {
             "reason": text(change["reason"], "Reason"),
@@ -179,22 +224,14 @@ def transition(cards, config, change):  # ruff: ignore[C901, PLR0912, PLR0915] E
         if stages.index(target) > current + 1:
             raise ValueError(f"Next stage is {stages[current + 1]}")
         if stages.index(target) < current:
-            card["evidence"].clear()
+            _invalidate_evidence(card)
         card["stage"] = target
     elif op == "prove":
-        key = change["key"]
-        if key not in missing(card) and key not in card["evidence"]:
-            raise ValueError(f"Unknown evidence key {key}")
-        card["evidence"][key] = {
-            "actor": actor,
-            "proof": text(change["proof"], "Proof"),
-        }
-        # A changed acceptance result needs fresh review. Downstream release
-        # receipts may arrive after review without invalidating the decision.
-        if key.startswith("A"):
-            for gate in card["required"]:
-                if alias_for(gate) == "review":
-                    card["evidence"].pop("gate:" + gate, None)
+        _prove(card, change)
+    elif op in ("target", "check"):
+        checks.record(card, change)
+        if op == "target" and card["target"] != cards[card["id"]].get("target"):
+            _invalidate_review(card)
     elif op == "deliver":
         if card["stage"] != stages[-1]:
             raise ValueError(f"Reach {stages[-1]} before delivery")

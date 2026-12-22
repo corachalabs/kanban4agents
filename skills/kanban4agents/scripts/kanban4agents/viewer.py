@@ -4,7 +4,7 @@ import sys
 from collections.abc import Iterable, Iterator
 from importlib.util import find_spec
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from . import board
 
@@ -28,6 +28,8 @@ class Card(TypedDict):
     acceptance: list[str]
     missing: list[str]
     evidence: dict[str, dict[str, str]]
+    target: NotRequired[dict[str, str]]
+    checks: NotRequired[dict[str, str]]
 
 
 class _Project(TypedDict):
@@ -117,6 +119,13 @@ def details(result: CardView) -> Iterator[tuple[str, list[str]]]:
         "Acceptance criteria",
         [f"A{index}  {value}" for index, value in enumerate(card["acceptance"], 1)],
     )
+    if checks := card.get("checks"):
+        target = card.get("target")
+        yield (
+            "Target",
+            [f"{target['source']} @ {target['revision']}" if target else "Unknown"],
+        )
+        yield "Revision checks", [f"{k}  {v}" for k, v in checks.items()]
     yield "Missing checks", [", ".join(card["missing"]) or "None"]
     yield (
         "Evidence",

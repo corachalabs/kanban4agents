@@ -175,6 +175,13 @@ Define named profiles under `[profiles]` and map types to them in `[routing]`. A
 
 The board keeps its original project settings and shared priority order. You can edit routes and their child profiles for future work without changing existing cards. If upgrading from alpha.1, update every client that shares the board before writing. Older clients cannot read the new board format after the first write.
 
+To require a passing result on the revision being delivered, add
+`revision_checks = ["tests"]` to `[delivery]` on a software board. This
+applies to new cards. The owner uses `target` to identify the revision
+and `check` to report a result. Reviewers can see the verdict and earlier
+attempts with `show ID`. See [revision checks](skills/kanban4agents/references/commands.md#revision-checks)
+before enabling the policy on a shared board.
+
 ## Classify a request
 
 Try `python3.15 examples/classification.py` to compare three modes with simulated proposals and approval. See the [sample TOML](examples/classification.toml) and [command guide](skills/kanban4agents/references/commands.md#classification).
