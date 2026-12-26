@@ -36,6 +36,54 @@ The skill lets an agent manage a board from a conversation. You can also run the
 
 For regular use across projects, [install the CLI once with uv](#install-the-cli-from-github). See [the legacy project example](#use-k4a-with-a-legacy-project) to keep an existing virtual environment active. If you only need an agent, the skill includes its own copy of the CLI.
 
+### Link a local checkout (preferred)
+
+If your filesystem and agent support symbolic links, link the whole skill
+folder from a trusted checkout reserved for the installed version.
+Keep it on `main`. Develop in [separate worktrees](#work-in-parallel-branches)
+and try unreleased changes in an isolated agent environment.
+
+For a [user-wide Codex installation](https://developers.openai.com/codex/skills/),
+run this from the Kanban4Agents repository root in a POSIX shell. Verify
+that `origin` is the remote you trust. The check below uses your local
+record of `origin/main` and makes no network request.
+
+```sh
+(
+  src="$(pwd -P)/skills/kanban4agents"
+  dest="$HOME/.agents/skills/kanban4agents"
+  [ -f "$src/SKILL.md" ] || exit 1
+  branch=$(git branch --show-current) || exit 1
+  head=$(git rev-parse --verify HEAD) || exit 1
+  upstream=$(git rev-parse --verify refs/remotes/origin/main) || exit 1
+  changes=$(git status --porcelain --untracked-files=normal) || exit 1
+  if [ "$branch" != main ] || [ "$head" != "$upstream" ] || [ -n "$changes" ]; then
+    echo "Use a clean main checkout matching origin/main." >&2
+    exit 1
+  fi
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    printf 'Already present. Check %s before making changes.\n' "$dest" >&2
+    exit 1
+  fi
+  mkdir -p "$HOME/.agents/skills" && ln -s "$src" "$dest" &&
+    [ -L "$dest" ] && [ "$dest/SKILL.md" -ef "$src/SKILL.md" ]
+)
+```
+
+The command preserves existing files, directories and links, even broken
+links. Check the target with `readlink "$HOME/.agents/skills/kanban4agents"`.
+If it already points to the intended folder, keep it.
+
+The link follows the directory, including uncommitted edits. To update,
+check that `main` is clean, fetch from the trusted remote, verify the
+intended commit and fast-forward only. Check the installed version.
+Restart Codex if changes do not appear. Linking does not fetch from Git
+or upgrade a separately installed `k4a` CLI.
+
+To remove only the link, verify its target first, then run
+`unlink "$HOME/.agents/skills/kanban4agents"`. For an independent copy or
+an agent without link support, use an installation option below.
+
 ### Install in Codex
 
 Paste this request into a **Codex chat** to install the skill from `main`.
