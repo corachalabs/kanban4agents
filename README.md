@@ -36,6 +36,38 @@ The skill lets an agent manage a board from a conversation. You can also run the
 
 For regular use across projects, [install the CLI once with uv](#install-the-cli-from-github). See [the legacy project example](#use-k4a-with-a-legacy-project) to keep an existing virtual environment active. If you only need an agent, the skill includes its own copy of the CLI.
 
+### Link a local checkout (preferred)
+
+If your filesystem and agent support symbolic links, link the whole skill
+folder from a trusted checkout you plan to keep. Avoid temporary worktrees.
+For a [user-wide Codex installation](https://developers.openai.com/codex/skills/),
+run this from the Kanban4Agents repository root in a POSIX shell.
+
+```sh
+(
+  src="$(pwd -P)/skills/kanban4agents"
+  dest="$HOME/.agents/skills/kanban4agents"
+  [ -f "$src/SKILL.md" ] || exit 1
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    printf 'Already present. Check %s before making changes.\n' "$dest" >&2
+    exit 1
+  fi
+  mkdir -p "$HOME/.agents/skills" && ln -s "$src" "$dest" &&
+    [ -L "$dest" ] && [ "$dest/SKILL.md" -ef "$src/SKILL.md" ]
+)
+```
+
+The command preserves existing files, directories and links, even broken
+links. Check the target with `readlink "$HOME/.agents/skills/kanban4agents"`.
+If it already points to the intended folder, keep it.
+
+The link follows checkout updates, including branch switches and uncommitted
+edits. Update the checkout yourself. Linking does not fetch from Git or
+upgrade a separately installed `k4a` CLI. Restart Codex if changes do not
+appear. To remove only the link, verify its target first, then run
+`unlink "$HOME/.agents/skills/kanban4agents"`. For an independent copy or
+an agent without link support, use an installation option below.
+
 ### Install in Codex
 
 Paste this request into a **Codex chat** to install the skill from `main`.
